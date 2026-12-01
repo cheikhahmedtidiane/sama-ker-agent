@@ -9,7 +9,7 @@ l'agent, et une interface **React** (`frontend/`, à venir). Tout tourne en loca
 |---|---|
 | 1. Maquette (« Onyx & Émeraude », mode sombre) | ✅ |
 | 2. Serveur : socle et connexion des conseillers | ✅ |
-| 3. Serveur : demandes, validation, catalogue, agenda, statistiques | ⏳ |
+| 3. Serveur : demandes, validation, catalogue, agenda, statistiques | ✅ |
 | 4. Interface React : socle et connexion | ⏳ |
 | 5. Interface React : pages | ⏳ |
 | 6. WhatsApp (API officielle Meta) | ⏳ |
@@ -28,7 +28,26 @@ uvicorn webapp.backend.main:app --reload --port 8001
 Documentation interactive : <http://localhost:8001/docs>. Pour tester une route protégée :
 bouton **Authorize**, adresse email dans `username`, mot de passe dans `password`.
 
-Tests : `python -m pytest webapp/backend/tests -q`
+Tests : `python -m pytest webapp/backend/tests -q` (Gmail, Agenda et l'agent y sont simulés : aucun appel réel).
+
+## Routes de l'API
+
+Toutes exigent une session, sauf `/api/sante` et `/api/auth/connexion`.
+
+| Domaine | Routes |
+|---|---|
+| Connexion | `POST /api/auth/connexion` · `POST /api/auth/deconnexion` · `GET /api/auth/moi` |
+| Demandes | `POST /api/demandes/relever` · `GET /api/demandes` · `GET /api/demandes/{id}` · `POST /api/demandes/{id}/traiter` · `POST /api/demandes/{id}/decision` |
+| Catalogue | `GET/POST /api/biens` · `GET /api/biens/quartiers` · `GET/PATCH/DELETE /api/biens/{id}` (suppression : admin) |
+| Agenda | `GET /api/agenda/visites` · `GET /api/agenda/creneaux` · `DELETE /api/agenda/visites/{event_id}` |
+| Tableau de bord | `GET /api/statistiques` |
+
+**Parcours d'une demande** : *relever* (Gmail) → *traiter* (l'agent tourne en arrière-plan, ~30 s ;
+l'état passe à `en_cours`) → `pause` quand l'agent veut envoyer ou créer une visite → *decision*
+(valider ou refuser) → `fini` ou `transmis`. L'interface interroge `GET /api/demandes/{id}` pour
+suivre l'état. C'est le même agent, la même mémoire (`memoire.db`) et le même catalogue
+(`mcp_server/catalogue.db`) que l'interface Streamlit : un bien marqué loué ici disparaît
+aussitôt des recherches de l'agent.
 
 ## Sécurité
 
@@ -37,3 +56,10 @@ Tests : `python -m pytest webapp/backend/tests -q`
 - **5 échecs de connexion en 15 minutes** bloquent l'adresse ; même message que le compte existe ou non.
 - Comptes et clé de signature rangés dans `~/.sama-ker/` (`webapp.db`, `webapp_cle.txt`), hors du dépôt et du cloud.
 - Le serveur n'écoute que sur `127.0.0.1` ; en-têtes de sécurité (`nosniff`, `X-Frame-Options`, `no-store`).
+- **Validation côté serveur** : l'action proposée par l'agent est rangée par le serveur au moment de la
+  pause ; le navigateur n'envoie que « valider » ou « refuser » et ne peut pas changer ce qui sera exécuté.
+  Une demande ne peut pas être lancée ou validée deux fois en même temps.
+- **Journal** : chaque validation, refus ou annulation de visite est inscrit avec le nom du conseiller.
+- L'adresse email des clients n'est jamais renvoyée à l'interface (seulement leur nom) ; les erreurs
+  techniques restent dans la console du serveur.
+- Requêtes SQL toujours paramétrées ; saisies vérifiées (types, bornes, longueurs).

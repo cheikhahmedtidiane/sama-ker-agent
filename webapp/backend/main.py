@@ -13,12 +13,14 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
-from webapp.backend import auth, catalogue, config, db
+from webapp.backend import agenda, auth, catalogue, config, db, demandes, statistiques
 
 
 @asynccontextmanager
 async def demarrage(app: FastAPI):
     db.initialiser()
+    if n := demandes.reprendre_apres_arret():
+        print(f"{n} demande(s) coupée(s) par le dernier arrêt du serveur : à relancer.")
     if db.nombre_conseillers() == 0:
         print("Aucun compte : créez le premier avec  python -m webapp.backend.creer_compte --admin")
     yield
@@ -26,7 +28,7 @@ async def demarrage(app: FastAPI):
 
 app = FastAPI(
     title="Sama Kër · API",
-    version="0.1.0",
+    version="0.2.0",
     summary="Serveur de l'application conseiller : demandes, validation, catalogue, agenda.",
     lifespan=demarrage,
 )
@@ -49,6 +51,9 @@ async def entetes_securite(request: Request, appel_suivant):
 
 app.include_router(auth.routeur)
 app.include_router(catalogue.routeur)
+app.include_router(demandes.routeur)
+app.include_router(agenda.routeur)
+app.include_router(statistiques.routeur)
 
 
 @app.get("/", include_in_schema=False)

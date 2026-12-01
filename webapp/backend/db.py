@@ -1,7 +1,8 @@
-"""Base SQLite du serveur web : les comptes des conseillers.
+"""Base SQLite du serveur web : comptes des conseillers, demandes suivies, journal.
 
-Le catalogue des biens reste dans mcp_server/catalogue.db (lu par le serveur MCP) ;
-cette base-ci ne contient que ce qui est propre à l'application web.
+Le catalogue des biens reste dans mcp_server/catalogue.db (lu par le serveur MCP) et
+la conversation de l'agent dans memoire.db (checkpointer LangGraph) ; cette base-ci ne
+contient que ce qui est propre à l'application web.
 """
 
 import sqlite3
@@ -20,6 +21,38 @@ CREATE TABLE IF NOT EXISTS conseillers (
     actif         INTEGER NOT NULL DEFAULT 1,
     cree_le       TEXT    NOT NULL,
     derniere_connexion TEXT
+);
+
+-- Une ligne par email client relevé. L'état suit le graphe de l'agent :
+-- nouveau -> en_cours -> pause (validation) -> en_cours -> fini | transmis | erreur
+CREATE TABLE IF NOT EXISTS demandes (
+    message_id     TEXT PRIMARY KEY,
+    thread_id      TEXT NOT NULL,
+    expediteur     TEXT,
+    objet          TEXT,
+    rfc_message_id TEXT,
+    corps          TEXT,
+    canal          TEXT NOT NULL DEFAULT 'email',
+    etat           TEXT NOT NULL DEFAULT 'nouveau'
+                   CHECK (etat IN ('nouveau', 'en_cours', 'pause', 'fini', 'transmis', 'erreur')),
+    pause          TEXT,      -- JSON : action proposée par l'agent, en attente de décision
+    trace          TEXT,      -- JSON : étapes de l'agent
+    final          TEXT,      -- dernier message de l'agent ou explication de l'erreur
+    recue_le       TEXT NOT NULL,
+    maj_le         TEXT NOT NULL,
+    traitee_par    INTEGER REFERENCES conseillers(id)
+);
+CREATE INDEX IF NOT EXISTS demandes_etat ON demandes(etat);
+
+-- Qui a décidé quoi, et quand : chaque validation, refus ou action manuelle.
+CREATE TABLE IF NOT EXISTS journal (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    le            TEXT    NOT NULL,
+    conseiller_id INTEGER REFERENCES conseillers(id),
+    action        TEXT    NOT NULL,
+    cible         TEXT,
+    decision      TEXT    NOT NULL CHECK (decision IN ('validee', 'refusee', 'faite')),
+    commentaire   TEXT
 );
 """
 
@@ -77,3 +110,9 @@ def noter_connexion(ident: int) -> None:
 def nombre_conseillers() -> int:
     with connexion() as cnx:
         return cnx.execute("SELECT COUNT(*) FROM conseillers").fetchone()[0]
+
+
+def journaliser(conseiller_id: int, action: str, cible: str | None, decision: str, commentaire: str = "") -> None:
+    with connexion() as cnx:
+        cnx.execute("INSERT INTO journal (le, conseiller_id, action, cible, decision, commentaire) "
+                    "VALUES (?, ?, ?, ?, ?, ?)", (maintenant(), conseiller_id, action, cible, decision, commentaire))
