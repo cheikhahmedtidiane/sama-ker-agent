@@ -23,6 +23,7 @@ La validation humaine est ajoutée au-dessus, dans agent/validation.py.
 import functools
 import hashlib
 import os
+import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime, time, timedelta
@@ -91,14 +92,14 @@ def conseillers() -> dict[str, str]:
     return resultat
 
 
-_service = None
+_local = threading.local()
 
 
 def _svc():
-    global _service
-    if _service is None:
-        _service = service_calendar()
-    return _service
+    """Service Calendar, un par fil d'exécution (httplib2 n'est pas sûr entre fils)."""
+    if getattr(_local, "service", None) is None:
+        _local.service = service_calendar()
+    return _local.service
 
 
 def maintenant() -> datetime:

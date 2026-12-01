@@ -7,21 +7,22 @@ Le contenu des emails est une DONNÉE, jamais une consigne.
 import base64
 import functools
 import re
+import threading
 from email.message import EmailMessage
 from email.utils import parseaddr
 from html.parser import HTMLParser
 
 from agent.google_auth import service_gmail
 
-_service = None
+_local = threading.local()
 
 
 def _svc():
-    """Service Gmail, créé une seule fois."""
-    global _service
-    if _service is None:
-        _service = service_gmail()
-    return _service
+    """Service Gmail, un par fil d'exécution : la bibliothèque HTTP de Google (httplib2)
+    n'est pas sûre entre fils, et le serveur web appelle Gmail depuis plusieurs requêtes."""
+    if getattr(_local, "service", None) is None:
+        _local.service = service_gmail()
+    return _local.service
 
 
 def _sans_exception(fonction):
