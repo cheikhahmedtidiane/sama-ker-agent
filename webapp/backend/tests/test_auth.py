@@ -1,31 +1,7 @@
-"""Tests de la connexion : python -m pytest webapp/backend/tests -q
+"""Tests de la connexion : python -m pytest webapp/backend/tests -q"""
 
-Chaque test utilise une base et une clé temporaires (rien n'est écrit dans ~/.sama-ker).
-"""
-
-import secrets
-
-import pytest
-from fastapi.testclient import TestClient
-
-from webapp.backend import config, db, securite
-from webapp.backend.main import app
-
-MDP = "Teranga2026!"
-
-
-@pytest.fixture()
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("SAMA_KER_DONNEES", str(tmp_path))
-    monkeypatch.setenv("WEBAPP_SECRET", secrets.token_urlsafe(32))
-    securite._echecs.clear()
-    with TestClient(app) as c:
-        db.creer_conseiller("aminata.fall@agence.sn", "Aminata Fall", securite.hacher(MDP), "admin")
-        yield c
-
-
-def se_connecter(client, email="aminata.fall@agence.sn", mdp=MDP):
-    return client.post("/api/auth/connexion", data={"username": email, "password": mdp})
+from webapp.backend import config, securite
+from webapp.backend.tests.conftest import MDP, se_connecter
 
 
 def test_sante_publique(client):

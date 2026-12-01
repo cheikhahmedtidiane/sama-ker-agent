@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
-from webapp.backend import auth, config, db
+from webapp.backend import auth, catalogue, config, db
 
 
 @asynccontextmanager
@@ -48,6 +48,7 @@ async def entetes_securite(request: Request, appel_suivant):
 
 
 app.include_router(auth.routeur)
+app.include_router(catalogue.routeur)
 
 
 @app.get("/", include_in_schema=False)
