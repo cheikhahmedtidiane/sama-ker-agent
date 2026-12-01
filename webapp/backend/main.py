@@ -1,0 +1,54 @@
+"""Serveur web Sama Kër (FastAPI).
+
+Lancement (depuis la racine du dépôt, venv activé) :
+    uvicorn webapp.backend.main:app --reload --port 8001
+
+Documentation interactive : http://localhost:8001/docs
+Le port 8001 laisse le 8000 au serveur MCP en mode HTTP.
+"""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+
+from webapp.backend import auth, config, db
+
+
+@asynccontextmanager
+async def demarrage(app: FastAPI):
+    db.initialiser()
+    if db.nombre_conseillers() == 0:
+        print("Aucun compte : créez le premier avec  python -m webapp.backend.creer_compte --admin")
+    yield
+
+
+app = FastAPI(
+    title="Sama Kër · API",
+    version="0.1.0",
+    summary="Serveur de l'application conseiller : demandes, validation, catalogue, agenda.",
+    lifespan=demarrage,
+)
+
+# L'interface React (Vite, port 5173) appelle l'API avec le cookie de session.
+app.add_middleware(CORSMiddleware, allow_origins=config.ORIGINES_AUTORISEES, allow_credentials=True,
+                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "Authorization"])
+
+
+@app.middleware("http")
+async def entetes_securite(request: Request, appel_suivant):
+    reponse = await appel_suivant(request)
+    reponse.headers.setdefault("X-Content-Type-Options", "nosniff")
+    reponse.headers.setdefault("X-Frame-Options", "DENY")
+    reponse.headers.setdefault("Referrer-Policy", "same-origin")
+    if request.url.path.startswith("/api/"):
+        reponse.headers.setdefault("Cache-Control", "no-store")
+    return reponse
+
+
+app.include_router(auth.routeur)
+
+
+@app.get("/api/sante", tags=["Système"], summary="Le serveur répond-il ?")
+def sante():
+    return {"ok": True, "version": app.version}
