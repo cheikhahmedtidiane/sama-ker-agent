@@ -11,17 +11,17 @@ import os
 import sys
 from pathlib import Path
 
-from dotenv import load_dotenv
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.tools import StructuredTool
 from langchain_groq import ChatGroq
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
+from agent.coffre import charger_env
 from agent.prompts import prompt_systeme
 
 RACINE = Path(__file__).resolve().parents[1]
-load_dotenv(RACINE / ".env")
+charger_env()   # .env : dossier des secrets (hors OneDrive), puis racine du dépôt
 
 MAX_ETAPES = 16
 

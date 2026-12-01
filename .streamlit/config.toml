@@ -6,6 +6,12 @@ secondaryBackgroundColor = "#171D25"
 textColor = "#E7E9EC"
 font = "sans serif"
 
+[server]
+# Sécurité : l'interface n'écoute que sur ce PC. Sans cette ligne, Streamlit est
+# joignable par tout le réseau (Wi-Fi partagé) et n'importe qui pourrait valider
+# un envoi d'email à la place du conseiller.
+address = "localhost"
+
 [client]
 toolbarMode = "minimal"
 

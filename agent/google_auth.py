@@ -10,28 +10,28 @@ nécessaires :
 Premier lancement : python -m agent.google_auth
 Un navigateur s'ouvre ; on se connecte avec le compte de TEST et on accepte.
 Le jeton est ensuite rafraîchi automatiquement. credentials.json et token.json
-restent hors de Git (.gitignore).
+restent hors de Git (.gitignore) et, de préférence, hors du dossier synchronisé :
+voir agent/coffre.py. Si Google refuse le jeton (expiré ou révoqué), la
+connexion est relancée dans le navigateur.
 """
 
 import os
-from pathlib import Path
 
-from dotenv import load_dotenv
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
-RACINE = Path(__file__).resolve().parents[1]
-load_dotenv(RACINE / ".env")
+from agent.coffre import DOSSIER_SECRETS, fichier_secret
 
 SCOPES = [
     "https://www.googleapis.com/auth/gmail.modify",
     "https://www.googleapis.com/auth/calendar.events",
 ]
 
-FICHIER_CREDENTIALS = RACINE / os.getenv("GOOGLE_CREDENTIALS_FILE", "credentials.json")
-FICHIER_TOKEN = RACINE / os.getenv("GOOGLE_TOKEN_FILE", "token.json")
+FICHIER_CREDENTIALS = fichier_secret(os.getenv("GOOGLE_CREDENTIALS_FILE", "credentials.json"))
+FICHIER_TOKEN = fichier_secret(os.getenv("GOOGLE_TOKEN_FILE", "token.json"))
 
 
 def obtenir_credentials() -> Credentials:
@@ -43,11 +43,14 @@ def obtenir_credentials() -> Credentials:
     if creds and creds.valid:
         return creds
     if creds and creds.expired and creds.refresh_token:
-        creds.refresh(Request())
-    else:
+        try:
+            creds.refresh(Request())
+        except RefreshError:   # jeton expiré ou révoqué : on se reconnecte
+            creds = None
+    if not (creds and creds.valid):
         if not FICHIER_CREDENTIALS.exists():
             raise FileNotFoundError(
-                f"{FICHIER_CREDENTIALS.name} introuvable à la racine du dépôt. "
+                f"{FICHIER_CREDENTIALS.name} introuvable (ni dans {DOSSIER_SECRETS}, ni à la racine du dépôt). "
                 "Téléchargez-le depuis Google Cloud (client OAuth « Desktop app »)."
             )
         flow = InstalledAppFlow.from_client_secrets_file(str(FICHIER_CREDENTIALS), SCOPES)
@@ -68,4 +71,4 @@ if __name__ == "__main__":
     obtenir_credentials()
     profil = service_gmail().users().getProfile(userId="me").execute()
     print(f"Connexion réussie au compte {profil['emailAddress']}")
-    print(f"Jeton enregistré dans {FICHIER_TOKEN.name} (ignoré par Git).")
+    print(f"Jeton enregistré dans {FICHIER_TOKEN} (ignoré par Git).")
