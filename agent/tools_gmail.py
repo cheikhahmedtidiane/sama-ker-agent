@@ -9,6 +9,7 @@ import functools
 import re
 from email.message import EmailMessage
 from email.utils import parseaddr
+from html.parser import HTMLParser
 
 from agent.google_auth import service_gmail
 
@@ -70,17 +71,81 @@ def changer_etat(message_id: str, etat: str) -> None:
 
 
 # ---------------------------------------------------------------- lecture
-def _texte(payload: dict) -> str:
-    """Corps texte d'un message : text/plain, sinon HTML sans balises."""
-    if payload.get("mimeType") == "text/plain" and payload.get("body", {}).get("data"):
+# Sécurité : un email HTML peut cacher du texte (invisible pour le conseiller dans
+# Gmail, mais lu par le modèle). On ne garde que le texte réellement visible.
+_STYLE_CACHE = re.compile(
+    r"display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(\.0+)?\s*(;|$)"
+    r"|font-size\s*:\s*[01](\.\d+)?\s*(px|pt|em|rem|%)?\s*(;|$)"
+    r"|(max-)?(height|width)\s*:\s*0\s*(px)?\s*(;|$)"
+    r"|(?<![-\w])color\s*:\s*(#fff(fff)?|white|rgba?\(\s*255\s*,\s*255\s*,\s*255)\b"
+    r"|mso-hide\s*:\s*all|text-indent\s*:\s*-\d{3,}", re.I)
+_SANS_CONTENU = {"br", "img", "hr", "meta", "link", "input", "wbr", "area", "base", "col", "source"}
+_JAMAIS_LU = {"script", "style", "head", "title", "template", "noscript"}
+_BLOCS = {"p", "div", "br", "tr", "li", "h1", "h2", "h3", "h4", "table", "blockquote"}
+
+
+class _TexteVisible(HTMLParser):
+    """Texte d'une page HTML, sans les éléments cachés ni les commentaires."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.morceaux, self.pile = [], []   # pile de (balise, caché ?) ; caché si l'élément ou un parent l'est
+
+    def _cache(self) -> bool:
+        return bool(self.pile) and self.pile[-1][1]
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _BLOCS and not self._cache():
+            self.morceaux.append("\n")
+        if tag in _SANS_CONTENU:
+            return
+        a = dict(attrs)
+        cache = (self._cache() or tag in _JAMAIS_LU or "hidden" in a
+                 or bool(_STYLE_CACHE.search(a.get("style") or "")))
+        self.pile.append((tag, cache))
+
+    def handle_endtag(self, tag):
+        # Balise fermante : on dépile jusqu'à la balise ouvrante correspondante
+        # (les <p>, <li>, <td> non fermés, fréquents dans les emails, sont ainsi refermés).
+        for i in range(len(self.pile) - 1, -1, -1):
+            if self.pile[i][0] == tag:
+                del self.pile[i:]
+                break
+
+    def handle_data(self, data):
+        if not self._cache():
+            self.morceaux.append(data)
+
+
+def texte_visible(html: str) -> str:
+    """Texte visible d'un email HTML (texte caché, scripts et commentaires retirés)."""
+    p = _TexteVisible()
+    p.feed(html)
+    p.close()
+    texte = re.sub(r"[ \t\r\f\v\xa0]+", " ", "".join(p.morceaux))   # \xa0 : espace insécable
+    return re.sub(r"\n\s*\n+", "\n\n", texte).strip()
+
+
+def _partie(payload: dict, mime: str) -> str | None:
+    """Contenu décodé de la première partie du type voulu (text/html ou text/plain)."""
+    if payload.get("mimeType") == mime and payload.get("body", {}).get("data"):
         return base64.urlsafe_b64decode(payload["body"]["data"]).decode("utf-8", "replace")
     for part in payload.get("parts", []):
-        if t := _texte(part):
+        if (t := _partie(part, mime)) is not None:
             return t
-    if payload.get("mimeType") == "text/html" and payload.get("body", {}).get("data"):
-        html = base64.urlsafe_b64decode(payload["body"]["data"]).decode("utf-8", "replace")
-        return re.sub(r"<[^>]+>", " ", html)
-    return ""
+    return None
+
+
+def _texte(payload: dict) -> str:
+    """Corps d'un message tel que le conseiller le voit dans Gmail.
+
+    Gmail affiche la version HTML quand elle existe : l'agent lit donc son texte VISIBLE,
+    et non la version texte, qu'un expéditeur pourrait remplir d'une consigne invisible
+    pour le conseiller. Sans HTML, la version texte est lue telle quelle.
+    """
+    if (html := _partie(payload, "text/html")) is not None and (t := texte_visible(html)):
+        return t
+    return _partie(payload, "text/plain") or ""
 
 
 @_sans_exception

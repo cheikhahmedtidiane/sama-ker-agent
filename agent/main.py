@@ -77,7 +77,7 @@ async def demander_via_mcp(texte: str, url_mcp: str | None = None) -> str:
 # --------------------------------------------------------------------------
 # Agent complet : boîte Gmail, validation humaine, reprise
 # --------------------------------------------------------------------------
-CITATION = re.compile(r"^\s*(Le .{5,120} a écrit\s*:|On .{5,120} wrote\s*:)", re.M)
+CITATION = re.compile(r"^\s*(Le\s.{5,120}\sa\sécrit\s*:|On\s.{5,120}\swrote\s*:)", re.M)
 
 
 def sans_citation(corps: str) -> str:
