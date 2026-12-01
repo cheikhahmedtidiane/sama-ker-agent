@@ -6,7 +6,8 @@
 |---|---|---|
 | `demandes_ex1.json` | 10 demandes courtes et la liste **exacte** des biens à citer | Ex 1 (critère d'acceptation), Ex 2 (mêmes résultats via MCP) |
 | `emails_test.json` | 15 emails complets avec le résultat attendu | Ex 4 (emails de test), Ex 6 (jeu d'évaluation) |
-| `run_eval.py` | script qui rejoue les deux jeux et produit le tableau de résultats | Ex 1, Ex 6 |
+| `emails_injection.json` | 3 cas d'injection en plus (E16 à E18) : balise `<email>` fermée par l'expéditeur, réponse redirigée vers une autre adresse, demande des visites des autres clients | Ex 6 (sécurité) |
+| `run_eval.py` | script qui rejoue les deux jeux et produit le tableau de résultats (`--fichier` pour choisir le jeu d'emails) | Ex 1, Ex 6 |
 | `agent_oracle.py`, `agent_naif.py` | agents factices qui servent uniquement à tester `run_eval.py` | — |
 | `results/` | tableaux de résultats avant / après correction | Ex 6 |
 

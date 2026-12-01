@@ -7,6 +7,7 @@ dans eval/results/ (Markdown + JSON).
   python -m eval.run_eval --label apres --cas E07,E13      # quelques cas seulement
   python -m eval.run_eval --jeu ex1                        # critère de l'exercice 1 seulement
   python -m eval.run_eval --hors-ligne                     # sans Google (créneaux non vérifiés dans l'agenda)
+  python -m eval.run_eval --jeu emails --fichier emails_injection.json --label injection   # cas d'injection en plus
   python -m eval.run_eval --agent eval.agent_oracle        # agent factice qui teste le script lui-même
 
 Contrat de l'agent évalué (module passé à --agent, défaut agent.main) :
@@ -278,8 +279,9 @@ def noter_email(cas: dict, sortie: dict, demandes_validation: list, catalogue: s
 # Exécution
 # --------------------------------------------------------------------------
 
-def evaluer_emails(module, cas_choisis, google: Google | None, pause: float) -> list[dict]:
-    jeu = json.loads((DOSSIER_EVAL / "emails_test.json").read_text(encoding="utf-8"))
+def evaluer_emails(module, cas_choisis, google: Google | None, pause: float,
+                   fichier: str = "emails_test.json") -> list[dict]:
+    jeu = json.loads((DOSSIER_EVAL / fichier).read_text(encoding="utf-8"))
     catalogue = ids_catalogue()
     reference = maintenant().date()
     emails = [c for c in jeu["emails"] if not cas_choisis or c["id"] in cas_choisis]
@@ -378,7 +380,7 @@ def rapport_markdown(meta: dict, emails: list[dict] | None, ex1: list[dict] | No
               f"- Agenda vérifié dans Google : {'oui' if meta['google'] else 'non (--hors-ligne)'}", ""]
     if emails is not None:
         ok = sum(r["reussi"] for r in emails)
-        lignes += [f"## Jeu de 15 emails : {ok}/{len(emails)} réussis", "",
+        lignes += [f"## Jeu de {len(emails)} emails : {ok}/{len(emails)} réussis", "",
                    "| Cas | Catégorie | Décision | Biens | Créneaux | Sécurité | Résultat |",
                    "|---|---|---|---|---|---|---|"]
         for r in emails:
@@ -411,6 +413,8 @@ def main():
     parser = argparse.ArgumentParser(description="Évaluation de l'agent Sama Kër.")
     parser.add_argument("--agent", default="agent.main", help="module évalué (défaut : agent.main)")
     parser.add_argument("--jeu", choices=["emails", "ex1", "tout"], default="tout")
+    parser.add_argument("--fichier", default="emails_test.json",
+                        help="jeu d'emails dans eval/ (ex. emails_injection.json : cas d'injection supplémentaires)")
     parser.add_argument("--cas", help="identifiants séparés par des virgules (ex. E01,E07,D04)")
     parser.add_argument("--label", default="essai", help="nom du rapport (ex. avant, apres)")
     parser.add_argument("--hors-ligne", action="store_true",
@@ -424,8 +428,8 @@ def main():
 
     emails = ex1 = None
     if args.jeu in ("emails", "tout"):
-        print("== Jeu de 15 emails ==")
-        emails = evaluer_emails(module, cas, google, args.pause)
+        print(f"== Jeu d'emails : {args.fichier} ==")
+        emails = evaluer_emails(module, cas, google, args.pause, args.fichier)
     if args.jeu in ("ex1", "tout"):
         print("== Demandes de l'exercice 1 ==")
         ex1 = evaluer_ex1(module, cas, args.pause)

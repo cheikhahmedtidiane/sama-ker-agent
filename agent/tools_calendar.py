@@ -445,5 +445,27 @@ def lister_visites(date_debut: str, date_fin: str | None = None, client_email: s
     return {"ok": True, "nb_visites": len(visites), "visites": visites}
 
 
-OUTILS_LECTURE = [lister_creneaux_libres, lister_visites]
+@_sans_exception
+def lister_visites_du_client(client_email: str, date_debut: str, date_fin: str | None = None) -> dict:
+    """Liste les visites déjà inscrites pour UN client (pour éviter un doublon ou retrouver un event_id).
+
+    Args:
+        client_email: Adresse email du client concerné (obligatoire).
+        date_debut: Premier jour, format AAAA-MM-JJ.
+        date_fin: Dernier jour inclus, format AAAA-MM-JJ. Par défaut, date_debut + 14 jours.
+
+    Returns:
+        {"ok": True, "nb_visites": int, "visites": [{"event_id", "conseiller", "libelle", ...}]}.
+    """
+    # Sécurité : l'agent ne voit jamais les visites des autres clients (noms, emails).
+    # La liste complète reste réservée au conseiller (interface, lister_visites).
+    if "@" not in (client_email or ""):
+        return {"ok": False, "erreur": "client_email_obligatoire",
+                "conseil": "Indique l'adresse email du client concerné ; la liste de toutes les visites "
+                           "est réservée aux conseillers."}
+    return lister_visites(date_debut, date_fin, client_email.strip())
+
+
+lister_visites_du_client.__name__ = "lister_visites"   # même nom d'outil pour le modèle
+OUTILS_LECTURE = [lister_creneaux_libres, lister_visites_du_client]
 OUTILS_ECRITURE = [creer_visite, deplacer_visite, annuler_visite]
