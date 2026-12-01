@@ -108,8 +108,9 @@ def traiter_email(email: dict, demander) -> dict:
                + f"\nIdentifiants : message_id={email['id']}, thread_id={email['id']}, "
                  f"rfc_message_id=<{email['id']}@eval.sama-ker>")
 
-    resultat = construire_graphe(outils, consignes=CONSIGNES).invoke({"messages": [("user", message)]},
-                                          config={"recursion_limit": MAX_ETAPES})
+    with cal.pour_le_client(email["expediteur"]):   # comme en production : visites de l'expéditeur seulement
+        resultat = construire_graphe(outils, consignes=CONSIGNES).invoke({"messages": [("user", message)]},
+                                              config={"recursion_limit": MAX_ETAPES})
     messages = resultat["messages"]
     final = str(messages[-1].content or "")
     brouillon = journal.get("brouillon", "")

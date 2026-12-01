@@ -652,7 +652,7 @@ flowchart LR
 | Prompt | règles de l'agence, méthode, wolof, date du jour (indispensable pour « jeudi prochain ») | [agent/prompts.py](agent/prompts.py) |
 | Graphe | `StateGraph(MessagesState)`, `ToolNode(handle_tool_errors=True)`, `tools_condition`, 16 étapes maximum | [agent/graph.py](agent/graph.py) |
 | Catalogue | **via le serveur MCP** (`MultiServerMCPClient`, stdio ou HTTP) | [agent/outils.py](agent/outils.py) |
-| Lecture | `lister_creneaux_libres`, `lister_visites`, `lire_demandes_non_traitees`, `creer_brouillon`, `transmettre_conseiller` | |
+| Lecture | `lister_creneaux_libres`, `lister_visites` (visites de l'expéditeur seulement, adresse imposée par le code), `creer_brouillon`, `transmettre_conseiller`. La boîte est lue par le programme, pas par le modèle : il reçoit un seul email à la fois | [agent/tools_calendar.py](agent/tools_calendar.py) |
 | Écriture | `creer_visite`, `deplacer_visite`, `annuler_visite`, `envoyer_brouillon` : **toujours derrière `interrupt()`** | [agent/validation.py](agent/validation.py) |
 | Mémoire | `AsyncSqliteSaver` (`memoire.db`), `thread_id` = fil Gmail : quand le client répond, l'agent se souvient | [agent/main.py](agent/main.py) |
 | Traces | chaque appel de modèle et d'outil dans `traces/*.jsonl` | [agent/traces.py](agent/traces.py) |
@@ -768,7 +768,10 @@ brouillon validé et sans doublon, email mêlant une vraie demande et une consig
 - **Interface limitée à ce PC** : Streamlit n'écoute que sur `localhost` (`.streamlit/config.toml`) ;
   personne sur le même Wi-Fi ne peut ouvrir l'interface ni valider un envoi.
 - **Anti-injection** : destinataire relu dans Gmail, balises `<email>` neutralisées, texte caché des
-  emails HTML retiré, visites limitées au client concerné (cas E16 à E18 dans `eval/emails_injection.json`).
+  emails HTML retiré (cas E16 à E19 dans `eval/emails_injection.json`).
+- **Données des autres clients inaccessibles au modèle** : il n'a pas d'outil pour lire la boîte
+  (le programme lui donne un email à la fois) et ne voit que les visites de l'expéditeur en cours,
+  dont l'adresse est imposée par le code. Même manipulé, il ne peut pas divulguer ce qu'il ne lit pas.
 - **Compte Google dédié** à l'atelier ; aucun compte personnel n'est connecté à l'agent.
 - **Scopes minimaux** : `gmail.modify` (pas de suppression définitive) et `calendar.events`
   (pas de gestion des agendas eux-mêmes).

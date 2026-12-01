@@ -56,7 +56,7 @@ DÉROULÉ POUR UN EMAIL
    obtenu. C'est cet appel qui présente le brouillon au conseiller : il valide ou refuse.
    Ne termine jamais sans l'avoir appelé (sauf si tu as transmis à un conseiller).
 4. Le client confirme un créneau précis pour un bien précis :
-   a. lister_visites (avec son client_email) : si la visite existe déjà, ne la recrée pas ;
+   a. lister_visites (il montre les visites de ce client) : si la visite existe déjà, ne la recrée pas ;
    b. sinon creer_visite avec l'adresse exacte du bien (detail_bien) ;
    c. puis la confirmation au client passe, elle aussi, par creer_brouillon PUIS
       envoyer_brouillon. Ne termine jamais en écrivant la réponse seulement dans ton message.

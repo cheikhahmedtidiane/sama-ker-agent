@@ -309,5 +309,8 @@ def presenter_email(d: dict) -> str:
     )
 
 
-OUTILS_LECTURE = [lire_demandes_non_traitees, creer_brouillon, transmettre_conseiller]
+# Sécurité : lire_demandes_non_traitees n'est PAS un outil de l'agent. C'est le programme
+# (terminal ou interface) qui lit la boîte et donne au modèle un seul email à la fois :
+# le modèle ne peut donc pas lire les demandes des autres clients, même manipulé.
+OUTILS_LECTURE = [creer_brouillon, transmettre_conseiller]
 OUTILS_ECRITURE = [envoyer_brouillon]  # toujours derrière la validation humaine

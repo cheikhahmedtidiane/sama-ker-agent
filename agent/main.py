@@ -26,6 +26,7 @@ from langgraph.types import Command
 
 from agent import tools_gmail as gmail
 from agent.graph import MAX_ETAPES, RACINE, construire_graphe
+from agent.tools_calendar import pour_le_client
 from agent.traces import TraceurJSONL
 from agent.validation import resume_action
 
@@ -114,12 +115,13 @@ async def traiter_email(app, d: dict) -> str:
               "callbacks": [TraceurJSONL()]}
     entree = {"messages": [("user", message_pour(d))]}
     try:
-        while True:
-            resultat = await app.ainvoke(entree, config)
-            pauses = resultat.get("__interrupt__")
-            if not pauses:
-                return resultat["messages"][-1].content
-            entree = Command(resume=decision_conseiller(pauses[0].value))   # reprise du graphe
+        with pour_le_client(d["expediteur"]):   # l'agent ne voit que les visites de cet expéditeur
+            while True:
+                resultat = await app.ainvoke(entree, config)
+                pauses = resultat.get("__interrupt__")
+                if not pauses:
+                    return resultat["messages"][-1].content
+                entree = Command(resume=decision_conseiller(pauses[0].value))   # reprise du graphe
     except GraphRecursionError:
         gmail.transmettre_conseiller(d["message_id"], "demande trop complexe pour l'agent")
         return "Demande trop complexe : transmise à un conseiller."

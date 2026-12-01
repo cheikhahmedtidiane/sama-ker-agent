@@ -130,12 +130,13 @@ def outils_agent():
     return asyncio.run(charger_outils())
 
 
-async def _etape(outils: list, thread_id: str, entree):
+async def _etape(outils: list, d: dict, entree):
     async with AsyncSqliteSaver.from_conn_string(str(MEMOIRE)) as memoire:
         app = construire_graphe(outils, checkpointer=memoire)
-        config = {"configurable": {"thread_id": thread_id}, "recursion_limit": MAX_ETAPES,
+        config = {"configurable": {"thread_id": d["thread_id"]}, "recursion_limit": MAX_ETAPES,
                   "callbacks": [TraceurJSONL()]}
-        return await app.ainvoke(entree, config)
+        with cal.pour_le_client(d["expediteur"]):   # l'agent ne voit que les visites de cet expéditeur
+            return await app.ainvoke(entree, config)
 
 
 def trace_de(messages: list) -> list[tuple[str, str]]:
@@ -164,7 +165,7 @@ def avancer(d: dict, entree) -> None:
     dossier = st.session_state.dossiers.setdefault(d["message_id"], {"etat": "nouveau"})
     try:
         outils = outils_agent()            # chargés AVANT la boucle asyncio du graphe
-        res = asyncio.run(_etape(outils, d["thread_id"], entree))
+        res = asyncio.run(_etape(outils, d, entree))
     except GraphRecursionError:
         gmail.transmettre_conseiller(d["message_id"], "demande trop complexe pour l'agent")
         dossier.update(etat="transmis", final="Demande trop complexe : transmise à un conseiller.")

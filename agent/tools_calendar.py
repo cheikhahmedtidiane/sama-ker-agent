@@ -23,7 +23,10 @@ La validation humaine est ajoutée au-dessus, dans agent/validation.py.
 import functools
 import hashlib
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime, time, timedelta
+from email.utils import parseaddr
 from zoneinfo import ZoneInfo
 
 from googleapiclient.errors import HttpError
@@ -445,25 +448,42 @@ def lister_visites(date_debut: str, date_fin: str | None = None, client_email: s
     return {"ok": True, "nb_visites": len(visites), "visites": visites}
 
 
+# Sécurité : adresse de l'expéditeur de l'email EN COURS de traitement, fixée par le
+# code (pour_le_client), jamais par le modèle. L'agent ne peut donc voir que les
+# visites de la personne qui a écrit, même si une injection lui demande celles d'un autre.
+_client_courant: ContextVar[str | None] = ContextVar("client_courant", default=None)
+
+
+@contextmanager
+def pour_le_client(expediteur: str | None):
+    """Pendant ce bloc, l'agent traite l'email de `expediteur` (« Nom <adresse> » ou adresse)."""
+    jeton = _client_courant.set(parseaddr(expediteur or "")[1].strip().lower() or None)
+    try:
+        yield
+    finally:
+        _client_courant.reset(jeton)
+
+
 @_sans_exception
-def lister_visites_du_client(client_email: str, date_debut: str, date_fin: str | None = None) -> dict:
-    """Liste les visites déjà inscrites pour UN client (pour éviter un doublon ou retrouver un event_id).
+def lister_visites_du_client(date_debut: str, date_fin: str | None = None) -> dict:
+    """Liste les visites déjà inscrites pour le client qui a écrit (pour éviter un doublon ou retrouver un event_id).
+
+    Seules les visites de l'expéditeur de l'email en cours sont visibles : la liste des
+    visites des autres clients est réservée aux conseillers.
 
     Args:
-        client_email: Adresse email du client concerné (obligatoire).
         date_debut: Premier jour, format AAAA-MM-JJ.
         date_fin: Dernier jour inclus, format AAAA-MM-JJ. Par défaut, date_debut + 14 jours.
 
     Returns:
         {"ok": True, "nb_visites": int, "visites": [{"event_id", "conseiller", "libelle", ...}]}.
     """
-    # Sécurité : l'agent ne voit jamais les visites des autres clients (noms, emails).
-    # La liste complète reste réservée au conseiller (interface, lister_visites).
-    if "@" not in (client_email or ""):
-        return {"ok": False, "erreur": "client_email_obligatoire",
-                "conseil": "Indique l'adresse email du client concerné ; la liste de toutes les visites "
-                           "est réservée aux conseillers."}
-    return lister_visites(date_debut, date_fin, client_email.strip())
+    client = _client_courant.get()
+    if not client:   # aucun email en cours : on refuse plutôt que de tout montrer
+        return {"ok": False, "erreur": "aucun_client_en_cours",
+                "conseil": "La liste des visites n'est disponible que pendant le traitement d'un email ; "
+                           "sinon, elle est réservée aux conseillers."}
+    return lister_visites(date_debut, date_fin, client)
 
 
 lister_visites_du_client.__name__ = "lister_visites"   # même nom d'outil pour le modèle
