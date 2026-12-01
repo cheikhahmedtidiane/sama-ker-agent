@@ -387,6 +387,11 @@ python mcp_server/create_db.py     # crée le catalogue SQLite (30 biens)
 | `AGENCY_TIMEZONE` | `Africa/Dakar` |
 | `CONSEILLERS` | `Nom:id_agenda@group.calendar.google.com,...` |
 
+> **Où ranger les secrets ?** De préférence dans `~/.sama-ker/` (`C:\Users\<nom>\.sama-ker\` sous Windows) :
+> `.env`, `credentials.json` et `token.json` y sont cherchés en premier, puis à la racine du dépôt.
+> Indispensable si le dépôt est dans un dossier synchronisé (OneDrive, Drive, Dropbox) : le jeton
+> donne accès à toute la boîte Gmail. Autre dossier possible : variable `SAMA_KER_SECRETS`.
+
 > `mcp` est fixé en version 1.x : la version 2 renomme `FastMCP` et n'est pas encore compatible
 > avec `langchain-mcp-adapters`. `tzdata` est nécessaire sous Windows pour le fuseau `Africa/Dakar`.
 
@@ -758,6 +763,12 @@ brouillon validé et sans doublon, email mêlant une vraie demande et une consig
 
 - **Secrets hors de Git** : `.env`, `credentials.json`, `token.json` et `catalogue.db` sont dans
   `.gitignore`. Ils se transmettent entre membres de l'équipe **en privé**, jamais par le dépôt.
+- **Secrets hors du cloud** : ils sont lus dans `~/.sama-ker/`, hors des dossiers synchronisés
+  (voir `agent/coffre.py`). Un jeton expiré ou révoqué relance la connexion Google.
+- **Interface limitée à ce PC** : Streamlit n'écoute que sur `localhost` (`.streamlit/config.toml`) ;
+  personne sur le même Wi-Fi ne peut ouvrir l'interface ni valider un envoi.
+- **Anti-injection** : destinataire relu dans Gmail, balises `<email>` neutralisées, texte caché des
+  emails HTML retiré, visites limitées au client concerné (cas E16 à E18 dans `eval/emails_injection.json`).
 - **Compte Google dédié** à l'atelier ; aucun compte personnel n'est connecté à l'agent.
 - **Scopes minimaux** : `gmail.modify` (pas de suppression définitive) et `calendar.events`
   (pas de gestion des agendas eux-mêmes).
