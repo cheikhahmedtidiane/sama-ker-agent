@@ -1,7 +1,7 @@
 # Sama Kër · application web
 
 Application conseiller de l'agent Sama Kër : un serveur **FastAPI** (`backend/`) qui expose
-l'agent, et une interface **React** (`frontend/`, à venir). Tout tourne en local.
+l'agent, et une interface **React** (`frontend/`). Tout tourne en local.
 
 ## Avancement
 
@@ -10,7 +10,7 @@ l'agent, et une interface **React** (`frontend/`, à venir). Tout tourne en loca
 | 1. Maquette (« Onyx & Émeraude », mode sombre) | ✅ |
 | 2. Serveur : socle et connexion des conseillers | ✅ |
 | 3. Serveur : demandes, validation, catalogue, agenda, statistiques | ✅ |
-| 4. Interface React : socle et connexion | ⏳ |
+| 4. Interface React : socle et connexion | ✅ |
 | 5. Interface React : pages | ⏳ |
 | 6. WhatsApp (API officielle Meta) | ⏳ |
 | 7. Sécurité, tests et finitions | ⏳ |
@@ -29,6 +29,22 @@ Documentation interactive : <http://localhost:8001/docs>. Pour tester une route 
 bouton **Authorize**, adresse email dans `username`, mot de passe dans `password`.
 
 Tests : `python -m pytest webapp/backend/tests -q` (Gmail, Agenda et l'agent y sont simulés : aucun appel réel).
+
+## Lancer l'interface
+
+Dans un **second terminal** (le serveur ci-dessus doit tourner) :
+
+```powershell
+cd webapp/frontend
+npm install        # la première fois seulement
+npm run dev
+```
+
+Puis ouvrir <http://localhost:5173> et se connecter avec le compte créé par `creer_compte`.
+
+Interface : React 19 + Vite + Tailwind CSS 4 + icônes Lucide. Le thème « Onyx & Émeraude » est
+défini dans `frontend/src/index.css`. En développement, Vite relaie `/api` vers le serveur
+(port 8001) : interface et API ont la même origine, le cookie de session circule sans réglage CORS.
 
 ## Routes de l'API
 
@@ -63,3 +79,5 @@ aussitôt des recherches de l'agent.
 - L'adresse email des clients n'est jamais renvoyée à l'interface (seulement leur nom) ; les erreurs
   techniques restent dans la console du serveur.
 - Requêtes SQL toujours paramétrées ; saisies vérifiées (types, bornes, longueurs).
+- Côté interface : aucun jeton dans `localStorage` (le cookie HttpOnly est invisible au JavaScript) ;
+  session expirée -> retour automatique à la page de connexion.

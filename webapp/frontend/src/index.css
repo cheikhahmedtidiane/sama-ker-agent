@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+/* Thème « Onyx & Émeraude » : noir profond, émeraude pour l'action, lavande pour l'agent. */
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-onyx: #09090b;        /* fond de page */
+  --color-carte: #111113;       /* cartes, formulaires */
+  --color-champ: #0b0b0d;       /* champs de saisie */
+  --color-trait: #232329;       /* bordures */
+  --color-trait-doux: #18181b;
+  --color-texte: #fafafa;
+  --color-attenue: #a1a1aa;
+  --color-discret: #8a8a93;
+
+  --color-emeraude: #10b981;    /* action principale */
+  --color-emeraude-clair: #34d399;
+  --color-emeraude-encre: #04130d;
+  --color-lavande: #a78bfa;     /* l'agent */
+  --color-lavande-clair: #c4b5fd;
+
+  /* états des demandes */
+  --color-ciel: #38bdf8;        /* nouvelle */
+  --color-ambre: #fbbf24;       /* à valider */
+  --color-corail: #fb7185;      /* erreur */
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-onyx);
+  color: var(--color-texte);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: rgb(16 185 129 / 0.35); }
+:focus-visible { outline: 2px solid var(--color-emeraude); outline-offset: 2px; }
