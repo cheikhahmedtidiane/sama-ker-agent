@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
 from webapp.backend import auth, config, db
 
@@ -47,6 +48,12 @@ async def entetes_securite(request: Request, appel_suivant):
 
 
 app.include_router(auth.routeur)
+
+
+@app.get("/", include_in_schema=False)
+def accueil():
+    """La racine n'a pas de page : on renvoie vers la documentation interactive."""
+    return RedirectResponse("/docs")
 
 
 @app.get("/api/sante", tags=["Système"], summary="Le serveur répond-il ?")
