@@ -24,13 +24,15 @@ function messageDe(corps, statut) {
   return "La requête a échoué.";
 }
 
-export async function api(chemin, { methode = "GET", json, formulaire, silencieux401 = false } = {}) {
+export async function api(chemin, { methode = "GET", json, formulaire, fichiers, silencieux401 = false } = {}) {
   const options = { method: methode, credentials: "same-origin", headers: {} };
   if (json !== undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(json);
   } else if (formulaire) {
     options.body = new URLSearchParams(formulaire);   // format attendu par /api/auth/connexion
+  } else if (fichiers) {
+    options.body = fichiers;                           // FormData : le navigateur fixe l'en-tête multipart
   }
 
   let reponse;

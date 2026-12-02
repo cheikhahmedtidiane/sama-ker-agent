@@ -46,7 +46,7 @@ app.add_middleware(CORSMiddleware, allow_origins=config.ORIGINES_AUTORISEES, all
 CHEMIN_WEBHOOK = "/api/whatsapp/webhook"
 INTERFACE = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; "
-       "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
+       "font-src https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; "
        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
 
 

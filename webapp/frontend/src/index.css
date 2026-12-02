@@ -112,3 +112,16 @@ body::before {
 
 /* Accent typographique : un mot par titre, en serif italique (élégance de l'immobilier). */
 .serif { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
+
+/* Carte de Dakar (Leaflet) aux couleurs de l'application */
+.sk-carte { background: #0a0d12; }
+.sk-carte .leaflet-tile-pane { filter: invert(1) hue-rotate(185deg) brightness(0.82) contrast(0.92) saturate(0.35); }
+.sk-carte .leaflet-control-zoom a { background: #16161a; color: #e4e4e7; border-color: #2a2a31; }
+.sk-carte .leaflet-control-zoom a:hover { background: #1f1f24; }
+.sk-carte .leaflet-control-attribution { background: rgb(9 9 11 / 0.7); color: #71717a; font-size: 10px; }
+.sk-carte .leaflet-control-attribution a { color: #a1a1aa; }
+.sk-infobulle { background: #16161a; color: #fafafa; border: 1px solid #2a2a31; border-radius: 8px; box-shadow: 0 10px 30px -10px #000; font-family: var(--font-sans); }
+.sk-infobulle::before { border-top-color: #2a2a31 !important; }
+.sk-chiffre span { display: flex; width: 30px; height: 30px; align-items: center; justify-content: center;
+  font: 700 12px var(--font-mono); color: #a7f3d0; pointer-events: none; }
+.sk-chiffre span.on { color: #04130d; }
