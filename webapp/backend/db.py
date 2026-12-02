@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS conseillers (
     role          TEXT    NOT NULL DEFAULT 'conseiller' CHECK (role IN ('admin', 'conseiller')),
     actif         INTEGER NOT NULL DEFAULT 1,
     cree_le       TEXT    NOT NULL,
-    derniere_connexion TEXT
+    derniere_connexion TEXT,
+    version_session    INTEGER NOT NULL DEFAULT 0   -- +1 = toutes les sessions ouvertes sont révoquées
 );
 
 -- Une ligne par email client relevé. L'état suit le graphe de l'agent :
@@ -62,7 +63,7 @@ CREATE TABLE IF NOT EXISTS journal (
 );
 """
 
-COLONNES_PUBLIQUES = "id, email, nom, role, actif, cree_le, derniere_connexion"
+COLONNES_PUBLIQUES = "id, email, nom, role, actif, cree_le, derniere_connexion, version_session"
 
 
 def maintenant() -> str:
@@ -83,6 +84,10 @@ def connexion():
 def initialiser() -> None:
     with connexion() as cnx:
         cnx.executescript(SCHEMA)
+        # Base créée avant l'étape 7 : on ajoute la colonne manquante.
+        colonnes = {r[1] for r in cnx.execute("PRAGMA table_info(conseillers)")}
+        if "version_session" not in colonnes:
+            cnx.execute("ALTER TABLE conseillers ADD COLUMN version_session INTEGER NOT NULL DEFAULT 0")
 
 
 def conseiller_par_email(email: str) -> dict | None:
@@ -122,3 +127,33 @@ def journaliser(conseiller_id: int, action: str, cible: str | None, decision: st
     with connexion() as cnx:
         cnx.execute("INSERT INTO journal (le, conseiller_id, action, cible, decision, commentaire) "
                     "VALUES (?, ?, ?, ?, ?, ?)", (maintenant(), conseiller_id, action, cible, decision, commentaire))
+
+
+def lister_conseillers() -> list[dict]:
+    with connexion() as cnx:
+        return [dict(l) for l in cnx.execute(f"SELECT {COLONNES_PUBLIQUES} FROM conseillers ORDER BY nom")]
+
+
+def modifier_conseiller(ident: int, *, role: str | None = None, actif: bool | None = None,
+                        hash_mdp: str | None = None, revoquer: bool = False) -> None:
+    """Change le rôle, l'activation ou le mot de passe. revoquer=True ferme toutes les sessions."""
+    champs = {k: v for k, v in {"role": role, "actif": None if actif is None else int(actif),
+                                "hash_mdp": hash_mdp}.items() if v is not None}
+    affectations = [f"{cle} = :{cle}" for cle in champs]          # noms fixes, jamais saisis
+    if revoquer:
+        affectations.append("version_session = version_session + 1")
+    if affectations:
+        with connexion() as cnx:
+            cnx.execute(f"UPDATE conseillers SET {', '.join(affectations)} WHERE id = :id", {**champs, "id": ident})
+
+
+def nombre_admins_actifs() -> int:
+    with connexion() as cnx:
+        return cnx.execute("SELECT COUNT(*) FROM conseillers WHERE role = 'admin' AND actif = 1").fetchone()[0]
+
+
+def lire_journal(limite: int = 200) -> list[dict]:
+    with connexion() as cnx:
+        return [dict(l) for l in cnx.execute(
+            "SELECT j.id, j.le, j.action, j.cible, j.decision, j.commentaire, c.nom AS conseiller "
+            "FROM journal j LEFT JOIN conseillers c ON c.id = j.conseiller_id ORDER BY j.id DESC LIMIT ?", (limite,))]

@@ -39,9 +39,12 @@ def probleme_mdp(mdp: str) -> str | None:
 
 
 # ---------------------------------------------------------------- jetons de session
-def creer_jeton(ident: int, role: str) -> str:
+def creer_jeton(ident: int, role: str, version: int = 0) -> str:
+    """`ver` = version de session du compte : si elle change (déconnexion, nouveau mot de passe,
+    compte désactivé), tous les jetons déjà émis deviennent invalides."""
     expire = datetime.now(timezone.utc) + config.DUREE_SESSION
-    return jwt.encode({"sub": str(ident), "role": role, "exp": expire}, config.cle_secrete(), algorithm=ALGORITHME)
+    return jwt.encode({"sub": str(ident), "role": role, "ver": version, "exp": expire},
+                      config.cle_secrete(), algorithm=ALGORITHME)
 
 
 def lire_jeton(jeton: str) -> dict | None:

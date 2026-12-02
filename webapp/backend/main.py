@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from webapp.backend import agenda, auth, catalogue, config, db, demandes, statistiques, whatsapp
+from webapp.backend import agenda, auth, catalogue, config, db, demandes, equipe, statistiques, whatsapp
 
 
 @asynccontextmanager
@@ -64,6 +64,8 @@ app.include_router(demandes.routeur)
 app.include_router(agenda.routeur)
 app.include_router(statistiques.routeur)
 app.include_router(whatsapp.routeur)
+app.include_router(equipe.routeur)
+app.include_router(equipe.routeur_journal)
 
 
 @app.get("/", include_in_schema=False)
