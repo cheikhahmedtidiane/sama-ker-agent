@@ -11,7 +11,7 @@ l'agent, et une interface **React** (`frontend/`). Tout tourne en local.
 | 2. Serveur : socle et connexion des conseillers | ✅ |
 | 3. Serveur : demandes, validation, catalogue, agenda, statistiques | ✅ |
 | 4. Interface React : socle et connexion | ✅ |
-| 5. Interface React : pages | ⏳ |
+| 5. Interface React : pages | ✅ |
 | 6. WhatsApp (API officielle Meta) | ⏳ |
 | 7. Sécurité, tests et finitions | ⏳ |
 
@@ -41,6 +41,13 @@ npm run dev
 ```
 
 Puis ouvrir <http://localhost:5173> et se connecter avec le compte créé par `creer_compte`.
+
+Pages :
+
+- **Tableau de bord** : demandes par état, actions à valider, activité des 7 derniers jours, prochaines visites, état du catalogue ;
+- **Demandes** : relève de la boîte, traitement par l'agent (suivi en direct), relecture du brouillon ou de la visite proposée, **Valider / Refuser** avec motif, étapes de l'agent ;
+- **Catalogue** : recherche et filtres, ajout et modification d'un bien (loyer, disponibilité…), retrait (administrateurs) ;
+- **Agenda** : visites de la semaine par jour et par conseiller, créneaux libres du lendemain, annulation d'une visite.
 
 Interface : React 19 + Vite + Tailwind CSS 4 + icônes Lucide. Le thème « Onyx & Émeraude » est
 défini dans `frontend/src/index.css`. En développement, Vite relaie `/api` vers le serveur

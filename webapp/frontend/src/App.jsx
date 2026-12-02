@@ -4,7 +4,9 @@ import MiseEnPage from "./components/MiseEnPage";
 import { Chargement } from "./components/ui";
 import Accueil from "./pages/Accueil";
 import Connexion from "./pages/Connexion";
-import { Agenda, Catalogue, Demandes } from "./pages/Provisoires";
+import Agenda from "./pages/Agenda";
+import Catalogue from "./pages/Catalogue";
+import Demandes from "./pages/Demandes";
 
 // Les pages de l'espace conseiller exigent une session ; sinon, direction la connexion.
 function Protege({ children }) {
