@@ -44,6 +44,12 @@ CREATE TABLE IF NOT EXISTS demandes (
 );
 CREATE INDEX IF NOT EXISTS demandes_etat ON demandes(etat);
 
+-- Identifiants des messages WhatsApp déjà reçus : Meta peut renvoyer deux fois le même.
+CREATE TABLE IF NOT EXISTS messages_whatsapp (
+    id      TEXT PRIMARY KEY,
+    recu_le TEXT NOT NULL
+);
+
 -- Qui a décidé quoi, et quand : chaque validation, refus ou action manuelle.
 CREATE TABLE IF NOT EXISTS journal (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -37,6 +37,8 @@ from agent.graph import MAX_ETAPES, construire_graphe  # noqa: E402
 from agent.main import MEMOIRE, message_pour  # noqa: E402
 from agent.outils import charger_outils  # noqa: E402
 from agent.traces import TraceurJSONL  # noqa: E402
+from agent.validation import outils_langgraph  # noqa: E402
+from webapp.backend import whatsapp  # noqa: E402
 
 journal = logging.getLogger("sama_ker.moteur")
 
@@ -67,6 +69,43 @@ def outils() -> list:
     return _outils
 
 
+# ---------------------------------------------------------------- canal WhatsApp
+def creer_visite_whatsapp(debut: str, id_bien: str, adresse: str, client_nom: str,
+                          conseiller: str | None = None) -> dict:
+    """Inscrit une visite de 45 minutes dans l'agenda d'un conseiller.
+
+    Action d'ÉCRITURE : elle n'est exécutée qu'après l'accord d'un conseiller.
+    À utiliser uniquement quand le client a CONFIRMÉ un créneau proposé.
+    Le numéro WhatsApp du client est ajouté automatiquement à la visite.
+
+    Args:
+        debut: Début de la visite, format AAAA-MM-JJTHH:MM (heure de Dakar), ex. "2026-11-19T16:30".
+        id_bien: Référence du bien visité, ex. "SK-001".
+        adresse: Adresse exacte du bien, telle que renvoyée par detail_bien.
+        client_nom: Nom du client.
+        conseiller: Nom du conseiller ; par défaut, le premier conseiller libre.
+    """
+    # Le client est fixé par le code (pour_le_client) : lister_visites le retrouvera ensuite.
+    return cal.creer_visite(debut, id_bien, adresse, client_nom,
+                            client_email=cal._client_courant.get(), conseiller=conseiller)
+
+
+creer_visite_whatsapp.__name__ = "creer_visite"
+
+
+def outils_whatsapp(tous: list) -> list:
+    """Mêmes biens et même agenda que pour les emails, mais sans Gmail : la réponse part
+    par repondre_whatsapp. Les écritures restent derrière la validation du conseiller."""
+    catalogue = [o for o in tous if o.name in ("rechercher_biens", "detail_bien")]
+    return catalogue + outils_langgraph(
+        [cal.lister_creneaux_libres, cal.lister_visites_du_client, whatsapp.transmettre_conseiller_whatsapp],
+        [creer_visite_whatsapp, cal.deplacer_visite, cal.annuler_visite, whatsapp.repondre_whatsapp])
+
+
+def est_whatsapp(d: dict) -> bool:
+    return d.get("canal") == "whatsapp"
+
+
 # ---------------------------------------------------------------- une étape du graphe
 def trace_de(messages: list) -> list[dict]:
     """Étapes de l'échange en cours : un élément par appel d'outil, avec son issue."""
@@ -92,7 +131,8 @@ def trace_de(messages: list) -> list[dict]:
 async def _etape(outils_agent: list, d: dict, entree, reprise_apres_erreur: bool = False) -> dict:
     """Fait tourner le graphe jusqu'à la prochaine pause ou la fin. Renvoie le nouvel état."""
     async with AsyncSqliteSaver.from_conn_string(str(MEMOIRE)) as memoire:
-        app = construire_graphe(outils_agent, checkpointer=memoire)
+        app = construire_graphe(outils_agent, checkpointer=memoire,
+                                consignes=whatsapp.CONSIGNES if est_whatsapp(d) else "")
         config = {"configurable": {"thread_id": d["thread_id"]}, "recursion_limit": MAX_ETAPES,
                   "callbacks": [TraceurJSONL()]}
         if reprise_apres_erreur:
@@ -104,7 +144,10 @@ async def _etape(outils_agent: list, d: dict, entree, reprise_apres_erreur: bool
                         "trace": trace_de(sauvegarde.values.get("messages", [])), "final": None}
             if sauvegarde.next:
                 entree = None
-        with cal.pour_le_client(d["expediteur"]):   # l'agent ne voit que les visites de cet expéditeur
+        # Le client en cours est fixé par le code : l'agent ne voit que SES visites et ne
+        # peut répondre sur WhatsApp qu'à SON numéro.
+        numero = whatsapp.numero_de(d["expediteur"]) if est_whatsapp(d) else None
+        with cal.pour_le_client(d["expediteur"]), whatsapp.pour_le_numero(numero):
             res = await app.ainvoke(entree, config)
     trace = trace_de(res["messages"])
     if pauses := res.get("__interrupt__"):
@@ -118,13 +161,17 @@ def executer(d: dict, decision: dict | None) -> dict:
     """Premier passage (decision=None) ou reprise après la décision du conseiller."""
     try:
         outils_agent = outils()            # chargés AVANT la boucle du graphe (une boucle à la fois)
+        if est_whatsapp(d):
+            outils_agent = outils_whatsapp(outils_agent)
         if decision is not None:
             return _executer(_etape(outils_agent, d, Command(resume=decision)))
         reprise = d.get("etat_precedent") == "erreur"
-        return _executer(_etape(outils_agent, d, {"messages": [("user", message_pour(d))]},
+        message = whatsapp.message_pour(d) if est_whatsapp(d) else message_pour(d)
+        return _executer(_etape(outils_agent, d, {"messages": [("user", message)]},
                                 reprise_apres_erreur=reprise))
     except GraphRecursionError:
-        gmail.transmettre_conseiller(d["message_id"], "demande trop complexe pour l'agent")
+        if not est_whatsapp(d):
+            gmail.transmettre_conseiller(d["message_id"], "demande trop complexe pour l'agent")
         return {"etat": "transmis", "pause": None, "trace": [],
                 "final": "Demande trop complexe pour l'agent : transmise à un conseiller."}
     except APIStatusError as e:

@@ -132,8 +132,12 @@ function Validation({ demande, apres }) {
       {action.brouillon && (
         <div className="flex flex-col gap-2">
           <p className="text-xs text-attenue">
-            À : <span className="text-zinc-200">{action.brouillon.destinataire}</span> · Objet :{" "}
-            <span className="text-zinc-200">{action.brouillon.objet}</span>
+            À : <span className="text-zinc-200">{action.brouillon.destinataire}</span>
+            {action.brouillon.objet ? (
+              <> · Objet : <span className="text-zinc-200">{action.brouillon.objet}</span></>
+            ) : (
+              <> · <span className="text-emeraude-clair">WhatsApp</span></>
+            )}
           </p>
           <div className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl border border-white/5 bg-black/30 p-4 text-sm leading-relaxed text-zinc-200">
             {action.brouillon.corps}
@@ -276,12 +280,13 @@ export default function Demandes() {
   const demandes = liste.donnees || [];
   const enCours = demandes.some((d) => d.etat === "en_cours");
   useIntervalle(liste.recharger, 4000, enCours);
+  useIntervalle(liste.recharger, 20000, !enCours);   // les messages WhatsApp arrivent seuls
 
   const choisir = (ident) => setParams(ident ? { id: ident } : {});
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
-      <EnTete titre="Demandes" sousTitre="Messages des clients, préparés par l'agent et validés par vous."
+      <EnTete titre="Demandes" sousTitre="Emails et messages WhatsApp des clients, préparés par l'agent et validés par vous."
               actions={<BoutonRelever apres={liste.recharger} />} />
 
       <div className="flex flex-wrap gap-2" role="tablist">

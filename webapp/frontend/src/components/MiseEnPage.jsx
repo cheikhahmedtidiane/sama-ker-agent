@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { Building2, CalendarDays, Inbox, LayoutDashboard, LogOut, Menu, X } from "lucide-react";
 import { useSession } from "../auth/Session";
+import { useDonnees } from "./commun";
 import { Logo } from "./ui";
 
 const LIENS = [
@@ -13,6 +14,26 @@ const LIENS = [
 
 function initiales(nom) {
   return nom.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0].toUpperCase()).join("");
+}
+
+function Canaux() {
+  const { donnees } = useDonnees("/whatsapp/etat");
+  const lignes = [
+    { nom: "Gmail", actif: true, texte: "relève manuelle" },
+    { nom: "WhatsApp", actif: !!donnees?.actif, texte: donnees?.actif ? "réception auto" : "non configuré" },
+  ];
+  return (
+    <div className="flex flex-col gap-2.5 px-3">
+      <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-discret">Canaux</span>
+      {lignes.map((c) => (
+        <div key={c.nom} className="flex items-center gap-2.5 text-sm text-zinc-300">
+          <span className={`h-2 w-2 rounded-full ${c.actif ? "bg-emeraude shadow-[0_0_8px_#10b981]" : "bg-zinc-600"}`} />
+          {c.nom}
+          <span className="ml-auto text-xs text-discret">{c.texte}</span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function Navigation({ fermer }) {
@@ -46,6 +67,8 @@ function Navigation({ fermer }) {
           </NavLink>
         ))}
       </div>
+
+      <Canaux />
 
       <div className="mt-auto flex flex-col gap-3">
         <div className="flex flex-col gap-1 rounded-2xl border border-[#2a2540] bg-lavande/7 p-3.5">

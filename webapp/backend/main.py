@@ -11,9 +11,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
-from webapp.backend import agenda, auth, catalogue, config, db, demandes, statistiques
+from webapp.backend import agenda, auth, catalogue, config, db, demandes, statistiques, whatsapp
 
 
 @asynccontextmanager
@@ -28,7 +28,7 @@ async def demarrage(app: FastAPI):
 
 app = FastAPI(
     title="Sama Kër · API",
-    version="0.2.0",
+    version="0.3.0",
     summary="Serveur de l'application conseiller : demandes, validation, catalogue, agenda.",
     lifespan=demarrage,
 )
@@ -38,8 +38,17 @@ app.add_middleware(CORSMiddleware, allow_origins=config.ORIGINES_AUTORISEES, all
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "Authorization"])
 
 
+CHEMIN_WEBHOOK = "/api/whatsapp/webhook"
+
+
 @app.middleware("http")
 async def entetes_securite(request: Request, appel_suivant):
+    # Le tunnel Cloudflare (pour que Meta joigne le webhook) ajoute l'en-tête cf-ray.
+    # Depuis Internet, SEUL le webhook WhatsApp est joignable ; le reste de l'API
+    # (connexion, demandes, catalogue...) ne répond qu'en local.
+    if ("cf-ray" in request.headers or "cf-connecting-ip" in request.headers) \
+            and request.url.path != CHEMIN_WEBHOOK:
+        return JSONResponse({"detail": "Introuvable."}, status_code=404)
     reponse = await appel_suivant(request)
     reponse.headers.setdefault("X-Content-Type-Options", "nosniff")
     reponse.headers.setdefault("X-Frame-Options", "DENY")
@@ -54,6 +63,7 @@ app.include_router(catalogue.routeur)
 app.include_router(demandes.routeur)
 app.include_router(agenda.routeur)
 app.include_router(statistiques.routeur)
+app.include_router(whatsapp.routeur)
 
 
 @app.get("/", include_in_schema=False)

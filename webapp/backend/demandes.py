@@ -30,6 +30,7 @@ LIBELLES_ACTIONS = {
     "deplacer_visite": "Déplacer une visite",
     "annuler_visite": "Annuler une visite",
     "envoyer_brouillon": "Envoyer la réponse au client",
+    "repondre_whatsapp": "Envoyer la réponse sur WhatsApp",
 }
 
 routeur = APIRouter(prefix="/api/demandes", tags=["Demandes"])
@@ -105,14 +106,16 @@ def _resume(d: dict) -> Resume:
                   recue_le=d["recue_le"], maj_le=d["maj_le"])
 
 
-def _action(pause: dict) -> ActionEnAttente:
+def _action(pause: dict, nom_client: str = "") -> ActionEnAttente:
     """Ce que le conseiller doit voir pour décider. Les adresses email ne sont pas montrées."""
     action, args = pause["action"], pause.get("arguments") or {}
     details = {cle: str(v).replace("T", " à ") if cle in ("debut", "nouveau_debut") else str(v)
                for cle, v in args.items() if v not in (None, "") and "email" not in cle
-               and cle not in ("draft_id", "message_id", "thread_id")}
+               and cle not in ("draft_id", "message_id", "thread_id", "texte")}
     brouillon = None
-    if action == "envoyer_brouillon":
+    if action == "repondre_whatsapp":
+        brouillon = Brouillon(destinataire=nom_client, objet="", corps=str(args.get("texte", "")).strip())
+    elif action == "envoyer_brouillon":
         a = moteur.gmail.apercu_brouillon(args.get("draft_id", ""))
         if a.get("ok"):
             brouillon = Brouillon(destinataire=nom_seul(a["a"]), objet=a["objet"] or "", corps=(a["corps"] or "").strip())
@@ -134,6 +137,19 @@ def _passer_en_cours(message_id: str, depuis: tuple[str, ...], conseiller_id: in
         raise HTTPException(status.HTTP_409_CONFLICT,
                             f"Action impossible : la demande est dans l'état « {d['etat']} ».")
     return d["etat"]
+
+
+def _verifier_fil_libre(message_id: str) -> None:
+    """Une conversation (fil Gmail ou numéro WhatsApp) ne traite qu'une demande à la fois :
+    si une autre attend une validation, on la termine d'abord (sinon la mémoire de l'agent
+    recevrait un nouveau message au milieu d'une pause)."""
+    d = _ligne(message_id)
+    with db.connexion() as cnx:
+        autre = cnx.execute("SELECT 1 FROM demandes WHERE thread_id = ? AND message_id != ? "
+                            "AND etat IN ('en_cours', 'pause')", (d["thread_id"], message_id)).fetchone()
+    if autre:
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "Une autre demande de ce client attend une décision : traitez-la d'abord.")
 
 
 def _enregistrer(message_id: str, resultat: dict) -> None:
@@ -197,12 +213,13 @@ def detail(message_id: str, _moi: Connecte):
     d = _ligne(message_id)
     pause = json.loads(d["pause"]) if d["pause"] and d["etat"] == "pause" else None
     return Detail(**_resume(d).model_dump(), corps=(d["corps"] or "").strip(),
-                  action=_action(pause) if pause else None,
+                  action=_action(pause, nom_seul(d["expediteur"])) if pause else None,
                   etapes=json.loads(d["trace"] or "[]"), final=d["final"])
 
 
 @routeur.post("/{message_id}/traiter", status_code=status.HTTP_202_ACCEPTED, summary="Traiter avec l'agent")
 def traiter(message_id: str, moi: Connecte) -> dict:
+    _verifier_fil_libre(message_id)
     precedent = _passer_en_cours(message_id, ("nouveau", "erreur"), moi.id)
     d = {**_ligne(message_id), "etat_precedent": precedent}
     moteur.soumettre(_tache, d, None)
