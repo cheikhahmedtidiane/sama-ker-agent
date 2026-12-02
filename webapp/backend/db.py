@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS demandes (
                    CHECK (etat IN ('nouveau', 'en_cours', 'pause', 'fini', 'transmis', 'erreur')),
     pause          TEXT,      -- JSON : action proposée par l'agent, en attente de décision
     trace          TEXT,      -- JSON : étapes de l'agent
+    contexte       TEXT,      -- JSON : biens et créneaux trouvés par les outils de l'agent
     final          TEXT,      -- dernier message de l'agent ou explication de l'erreur
     recue_le       TEXT NOT NULL,
     maj_le         TEXT NOT NULL,
@@ -88,6 +89,8 @@ def initialiser() -> None:
         colonnes = {r[1] for r in cnx.execute("PRAGMA table_info(conseillers)")}
         if "version_session" not in colonnes:
             cnx.execute("ALTER TABLE conseillers ADD COLUMN version_session INTEGER NOT NULL DEFAULT 0")
+        if "contexte" not in {r[1] for r in cnx.execute("PRAGMA table_info(demandes)")}:
+            cnx.execute("ALTER TABLE demandes ADD COLUMN contexte TEXT")
 
 
 def conseiller_par_email(email: str) -> dict | None:

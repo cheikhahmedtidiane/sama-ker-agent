@@ -254,6 +254,28 @@ def apercu_brouillon(draft_id: str) -> dict:
         return {"ok": False, "erreur": f"{type(e).__name__}: {e}"}
 
 
+def modifier_brouillon(draft_id: str, corps: str) -> dict:
+    """Remplace le texte d'un brouillon (correction du conseiller avant validation, usage interne).
+
+    Destinataire, objet et fil sont relus dans le brouillon existant : seul le texte change.
+    """
+    try:
+        d = _svc().users().drafts().get(userId="me", id=draft_id, format="metadata").execute()
+        message = d["message"]
+        h = {x["name"].lower(): x["value"] for x in message["payload"].get("headers", [])}
+        mime = EmailMessage()
+        for entete in ("To", "Subject", "In-Reply-To", "References"):
+            if h.get(entete.lower()):
+                mime[entete] = h[entete.lower()]
+        mime.set_content(corps)
+        raw = base64.urlsafe_b64encode(mime.as_bytes()).decode()
+        _svc().users().drafts().update(userId="me", id=draft_id, body={
+            "id": draft_id, "message": {"raw": raw, "threadId": message["threadId"]}}).execute()
+        return {"ok": True}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "erreur": f"{type(e).__name__}: {e}"}
+
+
 # ---------------------------------------------------------------- envoi
 @_sans_exception
 def envoyer_brouillon(draft_id: str, message_id: str) -> dict:

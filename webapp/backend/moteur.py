@@ -128,6 +128,41 @@ def trace_de(messages: list) -> list[dict]:
     return etapes
 
 
+def _contenu_json(contenu) -> dict | list | None:
+    """Résultat d'un outil : texte JSON, ou liste de blocs (outils MCP) dont le texte est du JSON."""
+    if isinstance(contenu, list):
+        contenu = "".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in contenu)
+    try:
+        return json.loads(contenu)
+    except (TypeError, ValueError):
+        return None
+
+
+def contexte_de(messages: list) -> dict:
+    """Ce que les OUTILS ont réellement renvoyé pendant l'échange en cours : biens du catalogue
+    et créneaux libres. Montré au conseiller à côté de la réponse proposée (rien d'inventé)."""
+    dernier = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=0)
+    biens, creneaux, texte = {}, {}, ""
+    for m in messages[dernier:]:
+        if isinstance(m, AIMessage):
+            for appel in m.tool_calls:
+                if appel["name"] in ("creer_brouillon", "repondre_whatsapp"):
+                    texte = str(appel["args"].get("corps") or appel["args"].get("texte") or "")
+        if not isinstance(m, ToolMessage):
+            continue
+        r = _contenu_json(m.content)
+        if not isinstance(r, dict) or not r.get("ok"):
+            continue
+        for b in r.get("biens", []) + ([r["bien"]] if isinstance(r.get("bien"), dict) else []):
+            if isinstance(b, dict) and b.get("id"):
+                biens[b["id"]] = b
+        for c in r.get("creneaux", []):
+            if isinstance(c, dict) and c.get("debut"):
+                creneaux[c["debut"]] = {"debut": c["debut"], "libelle": c.get("libelle", "")}
+    cites = [b for i, b in biens.items() if i in texte]      # les biens que la réponse cite vraiment
+    return {"biens": (cites or list(biens.values()))[:4], "creneaux": list(creneaux.values())[:8]}
+
+
 async def _etape(outils_agent: list, d: dict, entree, reprise_apres_erreur: bool = False) -> dict:
     """Fait tourner le graphe jusqu'à la prochaine pause ou la fin. Renvoie le nouvel état."""
     async with AsyncSqliteSaver.from_conn_string(str(MEMOIRE)) as memoire:
@@ -141,7 +176,8 @@ async def _etape(outils_agent: list, d: dict, entree, reprise_apres_erreur: bool
             sauvegarde = await app.aget_state(config)
             if sauvegarde.interrupts:
                 return {"etat": "pause", "pause": sauvegarde.interrupts[0].value,
-                        "trace": trace_de(sauvegarde.values.get("messages", [])), "final": None}
+                        "trace": trace_de(sauvegarde.values.get("messages", [])), "final": None,
+                        "contexte": contexte_de(sauvegarde.values.get("messages", []))}
             if sauvegarde.next:
                 entree = None
         # Le client en cours est fixé par le code : l'agent ne voit que SES visites et ne
@@ -151,7 +187,8 @@ async def _etape(outils_agent: list, d: dict, entree, reprise_apres_erreur: bool
             res = await app.ainvoke(entree, config)
     trace = trace_de(res["messages"])
     if pauses := res.get("__interrupt__"):
-        return {"etat": "pause", "pause": pauses[0].value, "trace": trace, "final": None}
+        return {"etat": "pause", "pause": pauses[0].value, "trace": trace, "final": None,
+                "contexte": contexte_de(res["messages"])}
     transmis = any(e["outil"] == "transmettre_conseiller" for e in trace)
     return {"etat": "transmis" if transmis else "fini", "pause": None, "trace": trace,
             "final": res["messages"][-1].content}

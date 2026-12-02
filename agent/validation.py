@@ -16,6 +16,10 @@ import json
 from langchain_core.tools import StructuredTool
 from langgraph.types import interrupt
 
+# Arguments qu'un conseiller peut corriger avant de valider (le texte d'une réponse WhatsApp).
+# Liste fermée : le destinataire, les identifiants, les dates ne sont JAMAIS modifiables ainsi.
+MODIFIABLES = {"repondre_whatsapp": {"texte"}}
+
 LIBELLES = {
     "creer_visite": "Créer une visite dans l'agenda",
     "deplacer_visite": "Déplacer une visite",
@@ -52,6 +56,9 @@ def avec_validation(fn, demander=None):
     @functools.wraps(fn)
     def outil(**arguments):
         decision = demander(fn.__name__, arguments)
+        if isinstance(decision, dict) and decision.get("ok") and isinstance(decision.get("modifications"), dict):
+            permis = MODIFIABLES.get(fn.__name__, set())
+            arguments = {**arguments, **{k: v for k, v in decision["modifications"].items() if k in permis}}
         if not (isinstance(decision, dict) and decision.get("ok")):
             commentaire = decision.get("commentaire", "") if isinstance(decision, dict) else ""
             return {"ok": False, "erreur": "refus_conseiller",
