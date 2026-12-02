@@ -88,7 +88,9 @@ def modifier(ident: int, modif: Modification, admin: Admin):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "L'agence doit garder au moins un administrateur actif.")
     db.modifier_conseiller(ident, role=modif.role, actif=modif.actif,
                            revoquer=modif.actif is False or modif.role is not None)
-    details = ", ".join(f"{k} = {v}" for k, v in modif.model_dump(exclude_none=True).items())
+    details = ", ".join(filter(None, [
+        {True: "compte réactivé", False: "compte désactivé"}.get(modif.actif),
+        {"admin": "rôle administrateur", "conseiller": "rôle conseiller"}.get(modif.role)]))
     db.journaliser(admin.id, "modifier_compte", compte["email"], "faite", details)
     return Conseiller(**_compte(ident))
 

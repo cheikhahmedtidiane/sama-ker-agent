@@ -13,9 +13,20 @@ l'agent, et une interface **React** (`frontend/`). Tout tourne en local.
 | 4. Interface React : socle et connexion | ✅ |
 | 5. Interface React : pages | ✅ |
 | 6. WhatsApp (API officielle Meta) | ✅ (code prêt ; configuration Meta à faire, voir plus bas) |
-| 7. Sécurité, tests et finitions | ⏳ |
+| 7. Sécurité, tests et finitions | ✅ |
 
-## Lancer le serveur
+## Démarrage rapide (mode production, un seul serveur)
+
+Depuis la racine du dépôt, une fois les dépendances installées et le premier compte créé (voir plus bas) :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File webapp\lancer.ps1
+```
+
+Le script construit l'interface si besoin, puis démarre le serveur : tout est sur <http://localhost:8001>
+(interface, API et documentation `/docs`). Ajouter `-Construire` après une modification de l'interface.
+
+## Lancer le serveur (développement)
 
 Depuis la racine du dépôt, venv activé :
 
@@ -30,7 +41,7 @@ bouton **Authorize**, adresse email dans `username`, mot de passe dans `password
 
 Tests : `python -m pytest webapp/backend/tests -q` (Gmail, Agenda et l'agent y sont simulés : aucun appel réel).
 
-## Lancer l'interface
+## Lancer l'interface (développement, rechargement à chaud)
 
 Dans un **second terminal** (le serveur ci-dessus doit tourner) :
 
@@ -47,7 +58,10 @@ Pages :
 - **Tableau de bord** : demandes par état, actions à valider, activité des 7 derniers jours, prochaines visites, état du catalogue ;
 - **Demandes** : relève de la boîte, traitement par l'agent (suivi en direct), relecture du brouillon ou de la visite proposée, **Valider / Refuser** avec motif, étapes de l'agent ;
 - **Catalogue** : recherche et filtres, ajout et modification d'un bien (loyer, disponibilité…), retrait (administrateurs) ;
-- **Agenda** : visites de la semaine par jour et par conseiller, créneaux libres du lendemain, annulation d'une visite.
+- **Agenda** : visites de la semaine par jour et par conseiller, créneaux libres du lendemain, annulation d'une visite ;
+- **Mon compte** (clic sur son nom) : changer son mot de passe ;
+- **Équipe** (administrateurs) : créer un compte, changer un rôle, désactiver, réinitialiser un mot de passe ;
+- **Journal** (administrateurs) : chaque validation, refus et action sensible, avec le nom du conseiller.
 
 Interface : React 19 + Vite + Tailwind CSS 4 + icônes Lucide. Le thème « Onyx & Émeraude » est
 défini dans `frontend/src/index.css`. En développement, Vite relaie `/api` vers le serveur
@@ -104,7 +118,8 @@ Toutes exigent une session, sauf `/api/sante` et `/api/auth/connexion`.
 
 | Domaine | Routes |
 |---|---|
-| Connexion | `POST /api/auth/connexion` · `POST /api/auth/deconnexion` · `GET /api/auth/moi` |
+| Connexion | `POST /api/auth/connexion` · `POST /api/auth/deconnexion` · `GET /api/auth/moi` · `POST /api/auth/mot-de-passe` |
+| Équipe (admin) | `GET/POST /api/equipe` · `PATCH /api/equipe/{id}` · `POST /api/equipe/{id}/mot-de-passe` · `GET /api/journal` |
 | Demandes | `POST /api/demandes/relever` · `GET /api/demandes` · `GET /api/demandes/{id}` · `POST /api/demandes/{id}/traiter` · `POST /api/demandes/{id}/decision` |
 | Catalogue | `GET/POST /api/biens` · `GET /api/biens/quartiers` · `GET/PATCH/DELETE /api/biens/{id}` (suppression : admin) |
 | Agenda | `GET /api/agenda/visites` · `GET /api/agenda/creneaux` · `DELETE /api/agenda/visites/{event_id}` |
@@ -139,3 +154,17 @@ aussitôt des recherches de l'agent.
 - Requêtes SQL toujours paramétrées ; saisies vérifiées (types, bornes, longueurs).
 - Côté interface : aucun jeton dans `localStorage` (le cookie HttpOnly est invisible au JavaScript) ;
   session expirée -> retour automatique à la page de connexion.
+- **Sessions révocables** : se déconnecter, changer son mot de passe ou être désactivé invalide aussitôt
+  tous les jetons déjà émis (même copiés ailleurs).
+- **Garde-fous administrateur** : impossible de se retirer ses propres droits ; l'agence garde toujours
+  au moins un administrateur actif.
+- **Mode production** : politique de sécurité du contenu (CSP) stricte, seuls les scripts du serveur
+  s'exécutent ; la page ne peut pas être affichée dans un cadre ; les fichiers servis ne peuvent pas
+  sortir du dossier de l'interface.
+- **Dépendances auditées** (`npm audit`, `pip-audit`) : aucune faille connue au 2 décembre 2026.
+
+## Tests
+
+`python -m pytest webapp/backend/tests -q` : **47 tests** (connexion, sessions, équipe, catalogue,
+demandes et validation, agenda, tableau de bord, WhatsApp, mode production). Gmail, Google Agenda,
+Meta et le modèle sont simulés : aucun appel réel, aucune donnée réelle touchée.

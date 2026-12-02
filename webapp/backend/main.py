@@ -5,13 +5,18 @@ Lancement (depuis la racine du dépôt, venv activé) :
 
 Documentation interactive : http://localhost:8001/docs
 Le port 8001 laisse le 8000 au serveur MCP en mode HTTP.
+
+Mode production : après  npm run build  (dans webapp/frontend), ce serveur sert aussi
+l'interface React (dossier dist) : un seul serveur, une seule adresse, http://localhost:8001.
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from webapp.backend import agenda, auth, catalogue, config, db, demandes, equipe, statistiques, whatsapp
 
@@ -39,6 +44,10 @@ app.add_middleware(CORSMiddleware, allow_origins=config.ORIGINES_AUTORISEES, all
 
 
 CHEMIN_WEBHOOK = "/api/whatsapp/webhook"
+INTERFACE = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; "
+       "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
+       "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
 
 
 @app.middleware("http")
@@ -55,6 +64,10 @@ async def entetes_securite(request: Request, appel_suivant):
     reponse.headers.setdefault("Referrer-Policy", "same-origin")
     if request.url.path.startswith("/api/"):
         reponse.headers.setdefault("Cache-Control", "no-store")
+    elif not request.url.path.startswith(("/docs", "/redoc", "/openapi.json")):
+        # Interface React : seuls nos propres scripts s'exécutent (protection contre l'injection
+        # de code), polices Google autorisées, page impossible à afficher dans un cadre.
+        reponse.headers.setdefault("Content-Security-Policy", CSP)
     return reponse
 
 
@@ -68,12 +81,27 @@ app.include_router(equipe.routeur)
 app.include_router(equipe.routeur_journal)
 
 
+if (INTERFACE / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=INTERFACE / "assets"), name="assets")
+
+
 @app.get("/", include_in_schema=False)
 def accueil():
-    """La racine n'a pas de page : on renvoie vers la documentation interactive."""
-    return RedirectResponse("/docs")
+    """L'interface si elle a été construite (npm run build), sinon la documentation."""
+    return FileResponse(INTERFACE / "index.html") if (INTERFACE / "index.html").is_file() else RedirectResponse("/docs")
 
 
 @app.get("/api/sante", tags=["Système"], summary="Le serveur répond-il ?")
 def sante():
     return {"ok": True, "version": app.version}
+
+
+@app.get("/{chemin:path}", include_in_schema=False)
+def interface(chemin: str):
+    """Pages de l'interface (/demandes, /catalogue...) : React gère la navigation."""
+    if chemin.startswith("api/") or not (INTERFACE / "index.html").is_file():
+        return JSONResponse({"detail": "Introuvable."}, status_code=404)
+    fichier = (INTERFACE / chemin).resolve()
+    if fichier.is_file() and INTERFACE in fichier.parents:      # logo.svg... jamais hors de dist
+        return FileResponse(fichier)
+    return FileResponse(INTERFACE / "index.html")
