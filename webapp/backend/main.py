@@ -81,6 +81,12 @@ app.include_router(equipe.routeur)
 app.include_router(equipe.routeur_journal)
 
 
+def _page_interface() -> FileResponse:
+    """index.html n'est jamais mis en cache : après une mise à jour, le navigateur charge
+    aussitôt la nouvelle version (les fichiers de /assets changent de nom à chaque construction)."""
+    return FileResponse(INTERFACE / "index.html", headers={"Cache-Control": "no-cache"})
+
+
 if (INTERFACE / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=INTERFACE / "assets"), name="assets")
 
@@ -88,7 +94,7 @@ if (INTERFACE / "assets").is_dir():
 @app.get("/", include_in_schema=False)
 def accueil():
     """L'interface si elle a été construite (npm run build), sinon la documentation."""
-    return FileResponse(INTERFACE / "index.html") if (INTERFACE / "index.html").is_file() else RedirectResponse("/docs")
+    return _page_interface() if (INTERFACE / "index.html").is_file() else RedirectResponse("/docs")
 
 
 @app.get("/api/sante", tags=["Système"], summary="Le serveur répond-il ?")
@@ -104,4 +110,4 @@ def interface(chemin: str):
     fichier = (INTERFACE / chemin).resolve()
     if fichier.is_file() and INTERFACE in fichier.parents:      # logo.svg... jamais hors de dist
         return FileResponse(fichier)
-    return FileResponse(INTERFACE / "index.html")
+    return _page_interface()

@@ -22,6 +22,7 @@ def test_racine_et_pages_servent_l_interface(client, interface):
         assert r.status_code == 200 and "Sama Kër" in r.text
         assert "script-src 'self'" in r.headers["content-security-policy"]
         assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+        assert r.headers["cache-control"] == "no-cache"          # nouvelle version visible dès la mise à jour
     assert client.get("/logo.svg").text == "<svg/>"
 
 

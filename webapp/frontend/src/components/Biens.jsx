@@ -105,7 +105,7 @@ export function PastilleDispo({ disponible }) {
 export function CarteBien({ bien, ouvrir, surligne }) {
   return (
     <button type="button" onClick={() => ouvrir(bien)} title={bien.description || undefined}
-            className={`surface group flex flex-col overflow-hidden rounded-2xl text-left transition duration-300 hover:-translate-y-1 hover:border-zinc-600 ${
+            className={`surface group flex w-full flex-col overflow-hidden rounded-2xl text-left transition duration-300 hover:-translate-y-1 hover:border-zinc-600 ${
               bien.disponible ? "" : "opacity-75"} ${surligne ? "ring-2 ring-emeraude/60" : ""}`}>
       <div className="relative overflow-hidden">
         <Couverture bien={bien} hauteur={150} className="transition duration-500 group-hover:scale-[1.04]" />
@@ -143,15 +143,15 @@ export function CarteBien({ bien, ouvrir, surligne }) {
 export function MiniFiche({ bien }) {
   return (
     <div className="flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-2">
-      <div className="w-[104px] shrink-0 overflow-hidden rounded-lg"><Couverture bien={bien} hauteur={78} /></div>
+      <div className="w-[76px] shrink-0 overflow-hidden rounded-lg sm:w-[104px]"><Couverture bien={bien} hauteur={78} /></div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5 pr-1">
         <div className="flex items-center justify-between gap-2">
           <span className="truncate text-sm font-bold">{libelleBien(bien)}</span>
-          <span className="font-mono text-[11px] text-emeraude-clair">{bien.id}</span>
+          <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-emeraude-clair">{bien.id}</span>
         </div>
         <span className="truncate text-xs text-attenue">{bien.quartier} · {bien.adresse}</span>
         <div className="mt-auto flex items-center justify-between gap-2">
-          <span className="font-mono text-sm font-bold">{fcfa(bien.loyer)}</span>
+          <span className="whitespace-nowrap font-mono text-sm font-bold">{fcfa(bien.loyer)}</span>
           {bien.disponible === false
             ? <span className="text-[11px] font-semibold text-rose-300">plus disponible</span>
             : <span className="text-[11px] text-discret">{bien.pieces} p. · {bien.meuble ? "meublé" : "non meublé"}</span>}
