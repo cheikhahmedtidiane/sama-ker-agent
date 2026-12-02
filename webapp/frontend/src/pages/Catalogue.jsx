@@ -1,14 +1,18 @@
 // Catalogue : les biens que l'agent peut proposer. Ajout, modification, retrait.
 import { useEffect, useMemo, useState } from "react";
-import { Building2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { BedDouble, Building, Building2, DoorOpen, Home, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { api } from "../api/client";
 import { useSession } from "../auth/Session";
-import { Alerte, Dialogue, Squelette, Vide, fcfa, useDonnees } from "../components/commun";
+import { Alerte, Apparition, Compteur, Dialogue, Portail, Squelette, Vide, fcfa, useDonnees } from "../components/commun";
+import { useNotifier } from "../components/Notifications";
 import { Bouton } from "../components/ui";
 import { EnTete } from "./Accueil";
 
 const TYPES = ["appartement", "studio", "villa", "chambre"];
 const VIERGE = { type: "appartement", quartier: "", adresse: "", pieces: 3, loyer: "", meuble: false, disponible: true, description: "" };
+
+const ICONES = { appartement: Building, studio: DoorOpen, villa: Home, chambre: BedDouble };
 
 const libelleBien = (b) =>
   b.type === "appartement" ? `F${b.pieces}${b.meuble ? " meublé" : ""}` : `${b.type[0].toUpperCase()}${b.type.slice(1)}${b.meuble ? " meublé" : ""}`;
@@ -30,8 +34,8 @@ function Interrupteur({ texte, valeur, changer }) {
     <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
       {texte}
       <button type="button" role="switch" aria-checked={valeur} onClick={() => changer(!valeur)}
-              className={`relative h-6 w-11 rounded-full transition ${valeur ? "bg-emeraude" : "bg-zinc-700"}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${valeur ? "left-[22px]" : "left-0.5"}`} />
+              className={`relative h-6 w-11 rounded-full transition ${valeur ? "bg-emeraude shadow-[0_0_12px_rgba(16,185,129,0.5)]" : "bg-zinc-700"}`}>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${valeur ? "left-[22px]" : "left-0.5"}`} />
       </button>
     </label>
   );
@@ -75,9 +79,12 @@ function Formulaire({ bien, quartiers, fermer, apres, estAdmin }) {
   }
 
   return (
-    <form onSubmit={enregistrer} className="flex flex-col gap-4 rounded-2xl border border-trait bg-carte p-5 order-first xl:order-none xl:sticky xl:top-6">
+    <form onSubmit={enregistrer} className="flex h-full flex-col gap-4 overflow-y-auto p-6">
       <header className="flex items-center justify-between">
-        <h2 className="font-bold">{nouveau ? "Ajouter un bien" : `Modifier ${bien.id}`}</h2>
+        <div>
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-discret">{nouveau ? "Nouveau bien" : bien.id}</p>
+          <h2 className="text-lg font-bold tracking-tight">{nouveau ? "Ajouter un bien" : `Modifier ${libelleBien(bien)}`}</h2>
+        </div>
         <button type="button" onClick={fermer} aria-label="Fermer" className="rounded-lg p-1.5 text-discret hover:text-texte"><X size={18} /></button>
       </header>
 
@@ -116,7 +123,7 @@ function Formulaire({ bien, quartiers, fermer, apres, estAdmin }) {
 
       <Alerte>{erreur}</Alerte>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="mt-auto flex flex-wrap gap-2 border-t border-white/[0.06] pt-4">
         <Bouton type="submit" className="h-10" chargement={envoi && !confirmer}>Enregistrer</Bouton>
         <Bouton type="button" variante="secondaire" className="h-10" onClick={fermer}>Annuler</Bouton>
         {!nouveau && estAdmin && (
@@ -140,6 +147,7 @@ export default function Catalogue() {
   const [filtres, setFiltres] = useState({ texte: "", quartier: "", type: "", loyerMax: "", dispo: false });
   const [edition, setEdition] = useState(null);       // null, {} (nouveau) ou un bien
   const [surligne, setSurligne] = useState(null);
+  const notifier = useNotifier();
 
   useEffect(() => {
     if (!surligne) return undefined;
@@ -162,6 +170,7 @@ export default function Catalogue() {
   const maj = (cle) => (e) => setFiltres((f) => ({ ...f, [cle]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
 
   function apresEnregistrement(id) {
+    notifier(id ? `${id} enregistré : l'agent voit déjà la mise à jour.` : "Bien retiré du catalogue.");
     setEdition(null);
     setSurligne(id);
     biens.recharger();
@@ -171,8 +180,17 @@ export default function Catalogue() {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <EnTete titre="Catalogue"
-              sousTitre={biens.donnees ? `${total} biens, dont ${dispo} disponibles · l'agent ne propose que les biens disponibles.` : "Chargement…"}
+              sousTitre="Les biens que l'agent peut proposer : seuls les biens disponibles sont cités aux clients."
               actions={<Bouton className="h-11" onClick={() => setEdition({})}><Plus size={18} aria-hidden /> Ajouter un bien</Bouton>} />
+
+      <Apparition rang={1} className="grid grid-cols-3 gap-3 sm:max-w-xl">
+        {[["Biens", total, "text-texte"], ["Disponibles", dispo, "text-emeraude-clair"], ["Loués", total - dispo, "text-zinc-400"]].map(([l, v, c]) => (
+          <div key={l} className="surface rounded-xl px-4 py-3">
+            <p className="text-xs font-semibold text-discret">{l}</p>
+            <Compteur valeur={biens.donnees ? v : null} className={`text-2xl font-extrabold ${c}`} />
+          </div>
+        ))}
+      </Apparition>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1">
@@ -196,24 +214,35 @@ export default function Catalogue() {
         </label>
       </div>
 
-      <div className={`grid grid-cols-1 items-start gap-4 ${edition ? "xl:grid-cols-[1fr_360px]" : ""}`}>
-        <div className="@container overflow-hidden rounded-2xl border border-trait bg-carte">
-          <div className="hidden grid-cols-[90px_1.4fr_1fr_130px_120px_44px] gap-3 border-b border-trait px-5 py-3 text-xs font-semibold uppercase tracking-[0.06em] text-discret @xl:grid">
+      <div>
+        <div className="surface @container overflow-hidden rounded-2xl">
+          <div className="hidden grid-cols-[70px_1.7fr_0.9fr_108px_100px_36px] gap-3 border-b border-white/[0.06] bg-white/[0.015] px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-discret @xl:grid">
             <span>Réf.</span><span>Bien</span><span>Quartier</span><span className="text-right">Loyer</span><span>Statut</span><span />
           </div>
           {biens.erreur && <div className="p-4"><Alerte>{biens.erreur}</Alerte></div>}
           {biens.chargement && !biens.donnees && <div className="flex flex-col gap-2 p-4">{[1, 2, 3, 4].map((i) => <Squelette key={i} className="h-12" />)}</div>}
           {biens.donnees && !liste.length && <Vide icone={Building2} titre="Aucun bien" texte="Aucun bien ne correspond à ces filtres." />}
-          <ul className="divide-y divide-trait-doux">
+          <ul className="divide-y divide-white/[0.04]">
             {liste.map((b) => (
               <li key={b.id}
-                  className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-5 py-3 transition @xl:grid-cols-[76px_1.3fr_1fr_116px_104px_40px] ${
+                  className={`grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-5 py-3 transition @xl:grid-cols-[70px_1.7fr_0.9fr_108px_100px_36px] ${
                     edition?.id === b.id ? "bg-emeraude/[0.06]" : surligne === b.id ? "bg-emeraude/10" : "hover:bg-white/[0.02]"
                   }`}>
                 <span className="font-mono text-[13px] text-emeraude-clair">{b.id}</span>
-                <div className="col-span-2 min-w-0 @xl:col-span-1">
-                  <p className="truncate text-sm font-semibold">{libelleBien(b)}</p>
-                  <p className="truncate text-xs text-discret">{b.adresse}</p>
+                <div className="col-span-2 flex min-w-0 items-center gap-3 @xl:col-span-1">
+                  {(() => {
+                    const Icone = ICONES[b.type] || Building2;
+                    return (
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                        b.disponible ? "border-emeraude/20 bg-emeraude/[0.08] text-emeraude-clair" : "border-trait bg-white/[0.02] text-zinc-500"}`}>
+                        <Icone size={16} aria-hidden />
+                      </span>
+                    );
+                  })()}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">{libelleBien(b)}</p>
+                    <p className="truncate text-xs text-discret">{b.adresse}</p>
+                  </div>
                 </div>
                 <span className="text-sm text-zinc-300">{b.quartier}</span>
                 <span className="font-mono text-sm @xl:text-right">{fcfa(b.loyer)}</span>
@@ -233,11 +262,25 @@ export default function Catalogue() {
           </ul>
         </div>
 
-        {edition && (
-          <Formulaire key={edition.id || "nouveau"} bien={edition} quartiers={quartiers.donnees || []}
-                      fermer={() => setEdition(null)} apres={apresEnregistrement} estAdmin={conseiller.role === "admin"} />
-        )}
       </div>
+
+      {/* Tiroir d'édition (glisse depuis la droite) */}
+      <Portail>
+      <AnimatePresence>
+        {edition && (
+          <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Édition d'un bien">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                        className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setEdition(null)} />
+            <motion.aside initial={{ x: 480 }} animate={{ x: 0 }} exit={{ x: 480 }}
+                          transition={{ type: "spring", stiffness: 380, damping: 40 }}
+                          className="surface absolute inset-y-0 right-0 w-full max-w-md rounded-l-2xl border-r-0">
+              <Formulaire key={edition.id || "nouveau"} bien={edition} quartiers={quartiers.donnees || []}
+                          fermer={() => setEdition(null)} apres={apresEnregistrement} estAdmin={conseiller.role === "admin"} />
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+      </Portail>
     </div>
   );
 }

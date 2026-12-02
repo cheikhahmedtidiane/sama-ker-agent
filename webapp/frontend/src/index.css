@@ -27,12 +27,85 @@
 }
 
 html, body, #root { min-height: 100%; }
+html { color-scheme: dark; }
 body {
   margin: 0;
   background: var(--color-onyx);
   color: var(--color-texte);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+/* Halo d'ambiance très discret derrière tout le contenu : émeraude en haut, lavande en bas. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 12% -8%, rgb(16 185 129 / 0.07), transparent 70%),
+    radial-gradient(800px 600px at 105% 110%, rgb(167 139 250 / 0.06), transparent 70%);
 }
 ::selection { background: rgb(16 185 129 / 0.35); }
-:focus-visible { outline: 2px solid var(--color-emeraude); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-emeraude); outline-offset: 2px; border-radius: 6px; }
+.font-mono, .chiffres { font-variant-numeric: tabular-nums; }
+
+/* Barres de défilement fines et sombres */
+* { scrollbar-width: thin; scrollbar-color: #2a2a31 transparent; }
+
+/* Surface : carte avec un léger dégradé et un liseré lumineux en haut (effet de relief). */
+@utility surface {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.028), rgb(255 255 255 / 0.008) 40%, transparent),
+    var(--color-carte);
+  border: 1px solid var(--color-trait);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.045), 0 20px 40px -28px rgb(0 0 0 / 0.9);
+}
+/* Verre dépoli (barre latérale, en-têtes collants) */
+@utility verre {
+  background: rgb(12 12 14 / 0.72);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+/* Bordure en dégradé (bloc à valider) */
+@utility bord-degrade {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#141210, #121113) padding-box,
+    linear-gradient(135deg, rgb(251 191 36 / 0.6), rgb(251 191 36 / 0.1) 45%, rgb(167 139 250 / 0.4)) border-box;
+}
+/* Texte en dégradé pour les grands titres */
+@utility texte-degrade {
+  background: linear-gradient(120deg, #fafafa 25%, #a7f3d0 65%, #34d399);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* Fine grille décorative (page de connexion) */
+@utility grille {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 30% 40%, black 15%, transparent 70%);
+}
+
+@keyframes reflet { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes flotter { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(28px, -22px, 0); } }
+@keyframes onde { 0% { transform: scale(1); opacity: 0.6; } 100% { transform: scale(2.6); opacity: 0; } }
+@utility squelette {
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.03) 0%, rgb(255 255 255 / 0.07) 50%, rgb(255 255 255 / 0.03) 100%);
+  background-size: 200% 100%;
+  animation: reflet 1.6s ease-in-out infinite;
+}
+@utility flotte { animation: flotter 16s ease-in-out infinite; }
+@utility onde { animation: onde 1.8s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

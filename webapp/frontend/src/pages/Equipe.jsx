@@ -31,7 +31,7 @@ function Formulaire({ fermer, apres }) {
   }
 
   return (
-    <form onSubmit={envoyer} className="flex flex-col gap-4 rounded-2xl border border-trait bg-carte p-5">
+    <form onSubmit={envoyer} className="flex flex-col gap-4 surface rounded-2xl p-5">
       <header className="flex items-center justify-between">
         <h2 className="font-bold">Nouveau compte</h2>
         <button type="button" onClick={fermer} aria-label="Fermer" className="rounded-lg p-1.5 text-discret hover:text-texte"><X size={18} /></button>

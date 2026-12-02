@@ -27,7 +27,7 @@ export default function Journal() {
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <EnTete titre="Journal" sousTitre="Chaque décision et chaque action sensible, avec le nom du conseiller." />
       <Alerte>{journal.erreur}</Alerte>
-      <div className="overflow-hidden rounded-2xl border border-trait bg-carte">
+      <div className="overflow-hidden surface rounded-2xl">
         {!journal.donnees && !journal.erreur && <div className="p-5"><Squelette className="h-32" /></div>}
         {journal.donnees && !journal.donnees.length && (
           <Vide icone={ScrollText} titre="Journal vide" texte="Les validations, refus et actions des conseillers apparaîtront ici." />

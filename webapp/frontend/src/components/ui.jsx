@@ -15,14 +15,19 @@ export function Logo({ taille = 40 }) {
 export function Bouton({ variante = "principal", chargement = false, className = "", children, ...props }) {
   const styles = {
     principal:
-      "bg-emeraude text-emeraude-encre hover:bg-emeraude-clair shadow-[0_12px_32px_-12px_rgba(16,185,129,0.7)]",
-    secondaire: "border border-trait bg-carte text-texte hover:border-zinc-600",
+      "bg-gradient-to-b from-emeraude-clair to-emeraude text-emeraude-encre "
+      + "shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_28px_-12px_rgba(16,185,129,0.75)] "
+      + "hover:brightness-110 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_14px_34px_-12px_rgba(16,185,129,0.9)]",
+    secondaire:
+      "border border-trait bg-white/[0.03] text-texte shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] "
+      + "hover:border-zinc-600 hover:bg-white/[0.06]",
     fantome: "text-attenue hover:bg-white/5 hover:text-texte",
   };
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 font-semibold transition
-        disabled:cursor-not-allowed disabled:opacity-60 ${styles[variante]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 font-semibold transition duration-200
+        active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100
+        ${styles[variante]} ${className}`}
       disabled={chargement || props.disabled}
       {...props}
     >

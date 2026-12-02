@@ -2,12 +2,14 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, MapPin, Trash2, UserRound } from "lucide-react";
 import { api } from "../api/client";
-import { Alerte, Carte, Dialogue, Squelette, Vide, heure, useDonnees } from "../components/commun";
+import { Alerte, Apparition, Carte, Dialogue, Squelette, Vide, heure, useDonnees } from "../components/commun";
+import { useNotifier } from "../components/Notifications";
 import { Bouton } from "../components/ui";
 import { EnTete } from "./Accueil";
 
 const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 const COULEURS = ["bg-emeraude", "bg-lavande", "bg-ciel", "bg-ambre", "bg-corail"];
+const FONDS = ["from-emeraude/[0.12]", "from-lavande/[0.12]", "from-ciel/[0.12]", "from-ambre/[0.12]", "from-corail/[0.12]"];
 
 const isoJour = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const ajouter = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -28,6 +30,7 @@ export default function Agenda() {
   const [aAnnuler, setAAnnuler] = useState(null);
   const [annulation, setAnnulation] = useState(false);
   const [erreur, setErreur] = useState("");
+  const notifier = useNotifier();
 
   const parJour = useMemo(() => {
     const groupes = {};
@@ -40,7 +43,8 @@ export default function Agenda() {
     for (const v of visites.donnees || []) noms[v.conseiller] = (noms[v.conseiller] || 0) + 1;
     return Object.entries(noms).sort((a, b) => b[1] - a[1]);
   }, [visites.donnees]);
-  const couleurDe = (nom) => COULEURS[Math.max(0, conseillers.findIndex(([n]) => n === nom)) % COULEURS.length];
+  const rangDe = (nom) => Math.max(0, conseillers.findIndex(([n]) => n === nom)) % COULEURS.length;
+  const couleurDe = (nom) => COULEURS[rangDe(nom)];
 
   async function annuler() {
     setAnnulation(true);
@@ -48,6 +52,7 @@ export default function Agenda() {
     try {
       await api(`/agenda/visites/${encodeURIComponent(aAnnuler.event_id)}`, { methode: "DELETE" });
       setAAnnuler(null);
+      notifier("Visite annulée et retirée de Google Agenda.");
       visites.recharger();
       creneaux.recharger();
     } catch (err) {
@@ -85,16 +90,19 @@ export default function Agenda() {
             const estAujourdhui = cle === isoJour(aujourdHui);
             const liste = parJour[cle] || [];
             return (
-              <section key={cle} className={`flex min-h-48 flex-col rounded-2xl border bg-carte ${estAujourdhui ? "border-emeraude/45" : "border-trait"}`}>
-                <header className="flex items-baseline justify-between border-b border-trait-doux px-4 py-3">
-                  <span className={`text-sm font-bold ${estAujourdhui ? "text-emeraude-clair" : ""}`}>{JOURS[i]}</span>
-                  <span className={`font-mono text-lg font-semibold ${estAujourdhui ? "text-emeraude-clair" : "text-zinc-300"}`}>{j.getDate()}</span>
+              <Apparition key={cle} rang={i}>
+              <section className={`surface flex h-full min-h-52 flex-col rounded-2xl ${
+                estAujourdhui ? "!border-emeraude/40 shadow-[0_0_44px_-18px_rgba(16,185,129,0.55)]" : ""}`}>
+                <header className="flex items-center justify-between border-b border-white/[0.05] px-4 py-3">
+                  <span className={`text-[13px] font-bold uppercase tracking-[0.08em] ${estAujourdhui ? "text-emeraude-clair" : "text-attenue"}`}>{JOURS[i]}</span>
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-full font-mono text-base font-semibold ${
+                    estAujourdhui ? "bg-emeraude text-emeraude-encre shadow-[0_0_14px_rgba(16,185,129,0.6)]" : "text-zinc-300"}`}>{j.getDate()}</span>
                 </header>
                 <div className="flex flex-1 flex-col gap-2 p-2.5">
                   {visites.chargement && !visites.donnees && <Squelette className="h-16" />}
                   {visites.donnees && !liste.length && <p className="m-auto text-xs text-zinc-600">Aucune visite</p>}
                   {liste.map((v) => (
-                    <article key={v.event_id} className="group relative flex flex-col gap-1 rounded-xl border border-white/5 bg-white/[0.03] p-3 pl-4">
+                    <article key={v.event_id} className={`group relative flex flex-col gap-1 rounded-xl border border-white/[0.06] bg-gradient-to-br ${FONDS[rangDe(v.conseiller)]} to-transparent p-3 pl-4 transition hover:-translate-y-0.5 hover:border-white/15`}>
                       <span className={`absolute inset-y-2 left-1.5 w-1 rounded-full ${couleurDe(v.conseiller)}`} />
                       <span className="font-mono text-xs font-semibold text-emeraude-clair">{heure(v.debut)} · {v.id_bien || "—"}</span>
                       <span className="truncate text-sm font-semibold">{v.client || "Client"}</span>
@@ -108,6 +116,7 @@ export default function Agenda() {
                   ))}
                 </div>
               </section>
+              </Apparition>
             );
           })}
         </div>
@@ -137,7 +146,7 @@ export default function Agenda() {
               <div className="flex flex-wrap gap-2">
                 {creneaux.donnees.map((c) => (
                   <span key={c.debut} title={`Libres : ${c.conseillers.join(", ")}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-emeraude/25 bg-emeraude/[0.07] px-2.5 py-1 font-mono text-xs text-emeraude-clair">
+                        className="inline-flex items-center gap-1 rounded-lg border border-emeraude/25 bg-emeraude/[0.07] px-2.5 py-1 font-mono text-xs text-emeraude-clair transition hover:border-emeraude/50 hover:bg-emeraude/15">
                     <Clock size={11} aria-hidden /> {heure(c.debut)}
                   </span>
                 ))}

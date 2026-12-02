@@ -1,7 +1,10 @@
 // Briques partagées par les pages : chargement des données, badges d'état, cartes, dialogue.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { AlertTriangle, Inbox, Mail, MessageCircle, X } from "lucide-react";
 import { api } from "../api/client";
+import { useNotifier } from "./Notifications";
 import { Bouton } from "./ui";
 
 // ---------------------------------------------------------------- données
@@ -88,7 +91,7 @@ export function IconeCanal({ canal, taille = 14 }) {
 // ---------------------------------------------------------------- mise en forme
 export function Carte({ titre, sousTitre, action, className = "", children }) {
   return (
-    <section className={`rounded-2xl border border-trait bg-carte ${className}`}>
+    <section className={`surface rounded-2xl ${className}`}>
       {(titre || action) && (
         <header className="flex items-start justify-between gap-3 px-5 pb-1 pt-5">
           <div>
@@ -125,8 +128,65 @@ export function Alerte({ children }) {
 }
 
 export function Squelette({ className = "" }) {
-  return <div className={`animate-pulse rounded-xl bg-white/[0.04] ${className}`} />;
+  return <div className={`squelette rounded-xl ${className}`} />;
 }
+
+// ---------------------------------------------------------------- animations
+/** Apparition douce (fondu + léger glissement), décalée de `rang` pour un effet en cascade. */
+export function Apparition({ rang = 0, className = "", children, ...props }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, delay: rang * 0.06, ease: [0.22, 1, 0.36, 1] }}
+      className={className}
+      {...props}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/** Nombre qui « monte » jusqu'à sa valeur. */
+export function Compteur({ valeur, className = "" }) {
+  const mv = useMotionValue(0);
+  const arrondi = useTransform(mv, (v) => Math.round(v).toLocaleString("fr-FR"));
+  useEffect(() => {
+    if (valeur == null) return undefined;
+    const controle = animate(mv, valeur, { duration: 0.9, ease: [0.22, 1, 0.36, 1] });
+    return () => controle.stop();
+  }, [valeur, mv]);
+  if (valeur == null) return <span className={className}>—</span>;
+  return <motion.span className={`chiffres ${className}`}>{arrondi}</motion.span>;
+}
+
+// ---------------------------------------------------------------- avatars
+const TEINTES = [
+  "from-emerald-400/30 to-emerald-600/10 text-emerald-200 border-emerald-400/25",
+  "from-violet-400/30 to-violet-600/10 text-violet-200 border-violet-400/25",
+  "from-sky-400/30 to-sky-600/10 text-sky-200 border-sky-400/25",
+  "from-amber-400/30 to-amber-600/10 text-amber-200 border-amber-400/25",
+  "from-rose-400/30 to-rose-600/10 text-rose-200 border-rose-400/25",
+  "from-teal-400/30 to-teal-600/10 text-teal-200 border-teal-400/25",
+];
+const teinte = (nom = "") => TEINTES[[...nom].reduce((s, c) => s + c.charCodeAt(0), 0) % TEINTES.length];
+
+/** Pastille aux initiales, de couleur stable pour un même nom. */
+export function Avatar({ nom, taille = 40, className = "" }) {
+  return (
+    <span
+      className={`flex shrink-0 items-center justify-center rounded-full border bg-gradient-to-br font-bold ${teinte(nom)} ${className}`}
+      style={{ width: taille, height: taille, fontSize: taille * 0.34 }}
+      aria-hidden
+    >
+      {initiales(nom)}
+    </span>
+  );
+}
+
+/** Rend son contenu directement dans <body> : une fenêtre « fixe » reste alors calée sur
+ * l'écran, même si un parent est animé (une transformation CSS fausserait sa position). */
+export const Portail = ({ children }) => createPortal(children, document.body);
 
 // ---------------------------------------------------------------- dialogue de confirmation
 export function Dialogue({ ouvert, titre, texte, confirmer, libelleConfirmer = "Confirmer", danger, fermer, chargement }) {
@@ -138,9 +198,15 @@ export function Dialogue({ ouvert, titre, texte, confirmer, libelleConfirmer = "
   }, [ouvert, fermer]);
   if (!ouvert) return null;
   return (
+    <Portail>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={titre}>
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={fermer} />
-      <div className="relative w-full max-w-md rounded-2xl border border-trait bg-carte p-6 shadow-2xl">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={fermer} />
+      <motion.div
+        initial={{ opacity: 0, y: 12, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: "spring", stiffness: 380, damping: 30 }}
+        className="surface relative w-full max-w-md rounded-2xl p-6 shadow-2xl"
+      >
         <button onClick={fermer} aria-label="Fermer" className="absolute right-3 top-3 rounded-lg p-1.5 text-discret hover:text-texte">
           <X size={18} />
         </button>
@@ -156,8 +222,9 @@ export function Dialogue({ ouvert, titre, texte, confirmer, libelleConfirmer = "
             {libelleConfirmer}
           </Bouton>
         </div>
-      </div>
+      </motion.div>
     </div>
+    </Portail>
   );
 }
 
@@ -165,26 +232,23 @@ export function Dialogue({ ouvert, titre, texte, confirmer, libelleConfirmer = "
 /** Bouton « Relever les messages » : lit Gmail puis appelle `apres(resultat)`. */
 export function BoutonRelever({ apres }) {
   const [envoi, setEnvoi] = useState(false);
-  const [message, setMessage] = useState("");
+  const notifier = useNotifier();
   async function relever() {
     setEnvoi(true);
-    setMessage("");
     try {
       const r = await api("/demandes/relever", { methode: "POST" });
-      setMessage(r.nouvelles ? `${r.nouvelles} nouvelle(s) demande(s)` : "Aucune nouvelle demande");
+      notifier(r.nouvelles ? `${r.nouvelles} nouvelle(s) demande(s) reçue(s).` : "Aucune nouvelle demande dans la boîte.",
+               r.nouvelles ? "succes" : "info");
       apres?.(r);
     } catch (err) {
-      setMessage(err.message);
+      notifier(err.message, "erreur");
     } finally {
       setEnvoi(false);
     }
   }
   return (
-    <div className="flex flex-col items-end gap-1">
-      <Bouton className="h-11" onClick={relever} chargement={envoi}>
-        {!envoi && <Inbox size={18} aria-hidden />} Relever les messages
-      </Bouton>
-      {message && <span className="text-xs text-attenue" role="status">{message}</span>}
-    </div>
+    <Bouton className="h-11" onClick={relever} chargement={envoi}>
+      {!envoi && <Inbox size={18} aria-hidden />} Relever les messages
+    </Bouton>
   );
 }
