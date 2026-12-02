@@ -1,14 +1,16 @@
 // Demandes : liste à gauche, détail à droite. L'agent traite, le conseiller valide ou refuse.
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ArrowLeft, Bot, Check, CheckCheck, CheckCircle2, CircleAlert, CircleDashed, Inbox, Mail, Send, ShieldCheck, Sparkles, X, XCircle,
+  ArrowLeft, Bot, Building2, CalendarCheck, Check, CheckCheck, CheckCircle2, CircleAlert, CircleDashed, Clock, Eye, Inbox, Mail,
+  Pencil, Send, ShieldCheck, Sparkles, X, XCircle,
 } from "lucide-react";
 import { api } from "../api/client";
 import {
   Alerte, Avatar, BadgeEtat, BoutonRelever, IconeCanal, Squelette, Vide, ilYa, useDonnees, useIntervalle,
 } from "../components/commun";
+import { MiniFiche } from "../components/Biens";
 import { useNotifier } from "../components/Notifications";
 import { Bouton, Accent } from "../components/ui";
 import { EnTete } from "./Accueil";
@@ -121,8 +123,37 @@ function Etapes({ etapes }) {
   );
 }
 
-function Brouillon({ brouillon }) {
+// Raccourcis clavier : la page diffuse la touche, le bloc de validation l'écoute.
+const RACCOURCI = "sk-raccourci";
+
+function Touche({ children }) {
+  return (
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-b-2 border-zinc-600 px-1 font-mono text-[10.5px] text-zinc-300">
+      {children}
+    </kbd>
+  );
+}
+
+function Brouillon({ brouillon, edition, texte, setTexte }) {
   const whatsapp = !brouillon.objet;
+  if (edition) {
+    return (
+      <div className="overflow-hidden rounded-xl border border-ambre/40 bg-[#0d0d10] shadow-[0_0_0_3px_rgba(251,191,36,0.08)]">
+        {!whatsapp && (
+          <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-xs text-discret">
+            <span>À <span className="ml-1.5 text-zinc-200">{brouillon.destinataire}</span></span>
+            <span>Objet <span className="ml-1.5 font-semibold text-zinc-100">{brouillon.objet}</span></span>
+          </div>
+        )}
+        <textarea value={texte} onChange={(e) => setTexte(e.target.value)} maxLength={6000} autoFocus
+                  aria-label="Texte de la réponse"
+                  className="block min-h-64 w-full resize-y bg-transparent px-4 py-3.5 text-sm leading-relaxed text-zinc-100 outline-none" />
+        <p className="border-t border-white/[0.06] px-4 py-2 text-[11px] text-discret">
+          Seul le texte change : le destinataire reste le client qui a écrit.
+        </p>
+      </div>
+    );
+  }
   if (whatsapp) {
     return (
       <div className="rounded-xl bg-[#0b1411] p-4 [background-image:radial-gradient(rgb(16_185_129/0.06)_1px,transparent_1px)] [background-size:14px_14px]">
@@ -137,12 +168,63 @@ function Brouillon({ brouillon }) {
   }
   return (
     <div className="overflow-hidden rounded-xl border border-white/[0.07] bg-[#0d0d10]">
-      <div className="flex flex-col gap-1 border-b border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-xs">
-        <span className="text-discret">À <span className="ml-2 text-zinc-200">{brouillon.destinataire}</span></span>
-        <span className="text-discret">Objet <span className="ml-2 font-semibold text-zinc-100">{brouillon.objet}</span></span>
+      <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-xs text-discret">
+        <span>À <span className="ml-1.5 text-zinc-200">{brouillon.destinataire}</span></span>
+        <span>Objet <span className="ml-1.5 font-semibold text-zinc-100">{brouillon.objet}</span></span>
       </div>
       <p className="max-h-80 overflow-auto whitespace-pre-wrap px-4 py-3.5 text-sm leading-relaxed text-zinc-200">{brouillon.corps}</p>
     </div>
+  );
+}
+
+function heureCreneau(iso) {
+  return new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Dakar" })
+    .format(new Date(iso)).replace(".", "");
+}
+
+/** Ce que l'agent a trouvé avec ses outils : biens du catalogue et créneaux libres. */
+function ContexteAgent({ contexte, texte }) {
+  if (!contexte || (!contexte.biens.length && !contexte.creneaux.length)) return null;
+  const titre = "flex items-center gap-2 text-[11.5px] font-extrabold uppercase tracking-[0.12em] text-lavande-clair";
+  const cites = (c) => texte && texte.includes(c.libelle?.split(" à ").pop()?.replace(" h", " h") || "§");
+  return (
+    <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      {contexte.biens.length > 0 && (
+        <div className="flex flex-col gap-2.5">
+          <h3 className={titre}><Building2 size={14} aria-hidden /> Biens proposés · {contexte.biens.length}</h3>
+          {contexte.biens.map((b) => <MiniFiche key={b.id} bien={b} />)}
+        </div>
+      )}
+      <div className="flex flex-col gap-2.5">
+        {contexte.creneaux.length > 0 && (
+          <>
+            <h3 className={titre}><CalendarCheck size={14} aria-hidden /> Créneaux vérifiés · {contexte.creneaux.length}</h3>
+            <div className="flex flex-wrap gap-2">
+              {contexte.creneaux.map((c) => (
+                <span key={c.debut} className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-xs font-semibold ${
+                  cites(c) ? "border-emeraude bg-emeraude text-emeraude-encre shadow-[0_0_18px_-4px_rgba(16,185,129,0.7)]"
+                           : "border-emeraude/25 bg-emeraude/[0.07] text-emerald-300"}`}>
+                  <Clock size={12} aria-hidden /> {heureCreneau(c.debut)}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+        <ul className="mt-1 flex flex-col gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5 text-[12.5px] text-zinc-300">
+          {contexte.biens.length > 0 && (
+            <li className="flex items-center gap-2"><Check size={14} strokeWidth={2.6} className="text-emeraude-clair" aria-hidden />
+              {contexte.biens.length} bien(s) vérifié(s) dans le catalogue</li>
+          )}
+          {contexte.biens.some((b) => b.disponible === false) && (
+            <li className="flex items-center gap-2 text-rose-300"><CircleAlert size={14} aria-hidden />Un bien proposé n'est plus disponible : corrigez ou refusez</li>
+          )}
+          {contexte.creneaux.length > 0 && (
+            <li className="flex items-center gap-2"><Check size={14} strokeWidth={2.6} className="text-emeraude-clair" aria-hidden />Créneaux libres vérifiés dans l'agenda</li>
+          )}
+          <li className="flex items-center gap-2"><Check size={14} strokeWidth={2.6} className="text-emeraude-clair" aria-hidden />Destinataire fixé par le serveur, pas par l'agent</li>
+        </ul>
+      </div>
+    </section>
   );
 }
 
@@ -152,8 +234,16 @@ function Validation({ demande, apres }) {
   const [motif, setMotif] = useState("");
   const [envoi, setEnvoi] = useState(null);
   const [erreur, setErreur] = useState("");
+  const [edition, setEdition] = useState(false);
+  const [texte, setTexte] = useState(action.brouillon?.corps || "");
+  const modifiable = action.modifiable && action.brouillon;
 
   async function decider(ok) {
+    if (envoi) return;
+    if (edition && texte.trim() !== (action.brouillon?.corps || "").trim()) {
+      setErreur("Enregistrez ou annulez votre correction avant de décider.");
+      return;
+    }
     setEnvoi(ok ? "ok" : "non");
     setErreur("");
     try {
@@ -169,6 +259,32 @@ function Validation({ demande, apres }) {
     }
   }
 
+  async function enregistrer() {
+    setEnvoi("texte");
+    setErreur("");
+    try {
+      await api(`/demandes/${encodeURIComponent(demande.message_id)}/brouillon`, { methode: "PUT", json: { corps: texte } });
+      notifier("Correction enregistrée : c'est ce texte qui partira après validation.");
+      setEdition(false);
+      apres();
+    } catch (err) {
+      setErreur(err.message);
+    } finally {
+      setEnvoi(null);
+    }
+  }
+
+  // Raccourcis V (valider), R (refuser), E (modifier)
+  useEffect(() => {
+    const ecouter = (e) => {
+      if (e.detail === "v") decider(true);
+      if (e.detail === "r") decider(false);
+      if (e.detail === "e" && modifiable) setEdition(true);
+    };
+    window.addEventListener(RACCOURCI, ecouter);
+    return () => window.removeEventListener(RACCOURCI, ecouter);
+  });
+
   const details = Object.entries(action.details);
   return (
     <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
@@ -180,11 +296,36 @@ function Validation({ demande, apres }) {
         </span>
         <div className="flex-1">
           <h3 className="font-bold text-amber-200">{action.libelle}</h3>
-          <p className="text-xs text-attenue">Proposé par l'agent · en attente de votre décision</p>
+          <p className="text-xs text-attenue">
+            Rédigé par l'agent{action.modifie && <span className="text-lavande-clair"> · corrigé par vous</span>} · en attente de votre décision
+          </p>
         </div>
+        {modifiable && (
+          <div className="flex gap-1 rounded-lg border border-white/10 p-0.5" role="tablist" aria-label="Mode du texte">
+            <button type="button" role="tab" aria-selected={!edition} onClick={() => { setEdition(false); setTexte(action.brouillon.corps); }}
+                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${!edition ? "bg-white/10 text-texte" : "text-attenue hover:text-texte"}`}>
+              <Eye size={12} aria-hidden /> Aperçu
+            </button>
+            <button type="button" role="tab" aria-selected={edition} onClick={() => setEdition(true)}
+                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${edition ? "bg-ambre/15 text-amber-200" : "text-attenue hover:text-texte"}`}>
+              <Pencil size={12} aria-hidden /> Modifier
+            </button>
+          </div>
+        )}
       </header>
 
-      {action.brouillon && <Brouillon brouillon={action.brouillon} />}
+      {action.brouillon && <Brouillon brouillon={action.brouillon} edition={edition} texte={texte} setTexte={setTexte} />}
+
+      {edition && (
+        <div className="relative flex flex-wrap gap-2">
+          <Bouton className="h-10" onClick={enregistrer} chargement={envoi === "texte"} disabled={!texte.trim()}>
+            {envoi !== "texte" && <Check size={16} aria-hidden />} Enregistrer la correction
+          </Bouton>
+          <Bouton variante="secondaire" className="h-10" onClick={() => { setEdition(false); setTexte(action.brouillon.corps); }}>
+            Annuler
+          </Bouton>
+        </div>
+      )}
 
       {details.length > 0 && !action.brouillon && (
         <dl className="relative grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 rounded-xl border border-white/[0.06] bg-black/20 p-4 text-sm">
@@ -197,26 +338,30 @@ function Validation({ demande, apres }) {
         </dl>
       )}
 
-      <label className="relative flex flex-col gap-1.5">
-        <span className="text-xs font-semibold text-attenue">Motif en cas de refus (facultatif)</span>
-        <input value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={300}
-               placeholder="ex. ton à revoir, créneau à confirmer…"
-               className="h-10 rounded-lg border border-[#26262c] bg-champ px-3 text-sm outline-none transition focus:border-ambre/60 focus:shadow-[0_0_0_3px_rgba(251,191,36,0.12)]" />
-      </label>
+      {!edition && (
+        <label className="relative flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-attenue">Motif en cas de refus (facultatif)</span>
+          <input value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={300}
+                 placeholder="ex. ton à revoir, créneau à confirmer…"
+                 className="h-10 rounded-lg border border-[#26262c] bg-champ px-3 text-sm outline-none transition focus:border-ambre/60 focus:shadow-[0_0_0_3px_rgba(251,191,36,0.12)]" />
+        </label>
+      )}
 
       <Alerte>{erreur}</Alerte>
 
-      <div className="relative flex flex-wrap items-center gap-2">
-        <Bouton className="h-11 px-5" onClick={() => decider(true)} chargement={envoi === "ok"} disabled={!!envoi}>
-          {envoi !== "ok" && <Check size={18} aria-hidden />} Valider
-        </Bouton>
-        <Bouton variante="secondaire" className="h-11" onClick={() => decider(false)} chargement={envoi === "non"} disabled={!!envoi}>
-          {envoi !== "non" && <X size={18} aria-hidden />} Refuser
-        </Bouton>
-        <span className="ml-auto flex items-center gap-1.5 text-xs text-discret">
-          <ShieldCheck size={13} className="text-emeraude-clair" aria-hidden /> Exécuté seulement après votre clic
-        </span>
-      </div>
+      {!edition && (
+        <div className="relative flex flex-wrap items-center gap-2">
+          <Bouton className="h-11 px-5" onClick={() => decider(true)} chargement={envoi === "ok"} disabled={!!envoi}>
+            {envoi !== "ok" && <Check size={18} aria-hidden />} {action.brouillon ? "Valider et envoyer" : "Valider"} <Touche>V</Touche>
+          </Bouton>
+          <Bouton variante="secondaire" className="h-11" onClick={() => decider(false)} chargement={envoi === "non"} disabled={!!envoi}>
+            {envoi !== "non" && <X size={18} aria-hidden />} Refuser <Touche>R</Touche>
+          </Bouton>
+          <span className="ml-auto flex items-center gap-1.5 text-xs text-discret">
+            <ShieldCheck size={13} className="text-emeraude-clair" aria-hidden /> Exécuté seulement après votre clic · journalisé
+          </span>
+        </div>
+      )}
     </motion.section>
   );
 }
@@ -312,7 +457,9 @@ function Detail({ id, fermer, apresAction }) {
 
       {d.etat === "en_cours" && <AgentAuTravail />}
 
-      {d.etat === "pause" && d.action && <Validation demande={d} apres={actualiser} />}
+      {d.etat === "pause" && <ContexteAgent contexte={d.contexte} texte={d.action?.brouillon?.corps} />}
+
+      {d.etat === "pause" && d.action && <Validation key={`${d.maj_le}`} demande={d} apres={actualiser} />}
 
       {d.final && d.etat !== "pause" && (
         <p className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-sm ${
@@ -340,14 +487,34 @@ export default function Demandes() {
   useIntervalle(toutes.recharger, 4000, enCours);
   useIntervalle(toutes.recharger, 20000, !enCours);   // les messages WhatsApp arrivent seuls
 
-  const choisir = (ident) => setParams(ident ? { id: ident } : {});
+  const choisir = useCallback((ident) => setParams(ident ? { id: ident } : {}), [setParams]);
+
+  // J / K : demande suivante / précédente ; V, R, E : transmis au bloc de validation.
+  useEffect(() => {
+    const touche = (e) => {
+      const cible = e.target;
+      if (e.ctrlKey || e.metaKey || e.altKey || cible.closest?.("input, textarea, select, [contenteditable]")) return;
+      const k = e.key.toLowerCase();
+      if (k === "j" || k === "k") {
+        if (!demandes.length) return;
+        const i = demandes.findIndex((d) => d.message_id === id);
+        const suivant = k === "j" ? Math.min(demandes.length - 1, i + 1) : Math.max(0, i === -1 ? 0 : i - 1);
+        choisir(demandes[suivant].message_id);
+      } else if (["v", "r", "e"].includes(k) && id) {
+        window.dispatchEvent(new CustomEvent(RACCOURCI, { detail: k }));
+      }
+    };
+    window.addEventListener("keydown", touche);
+    return () => window.removeEventListener("keydown", touche);
+  }, [demandes, id, choisir]);
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <EnTete titre={<>Demandes <Accent>des clients</Accent></>} sousTitre="Emails et messages WhatsApp : l'agent prépare, vous décidez."
               actions={<BoutonRelever apres={toutes.recharger} />} />
 
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-trait bg-white/[0.02] p-1 sm:self-start" role="tablist">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-trait bg-white/[0.02] p-1" role="tablist">
         {FILTRES.map((f) => (
           <button key={f.cle} role="tab" aria-selected={filtre === f.cle} onClick={() => setFiltre(f.cle)}
                   className={`relative rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition ${
@@ -364,6 +531,11 @@ export default function Demandes() {
             )}
           </button>
         ))}
+      </div>
+
+        <span className="hidden items-center gap-1.5 text-xs text-discret lg:flex">
+          <Touche>J</Touche><Touche>K</Touche> naviguer · <Touche>V</Touche> valider · <Touche>R</Touche> refuser · <Touche>E</Touche> modifier
+        </span>
       </div>
 
       <div className="surface grid min-h-[62vh] grid-cols-1 overflow-hidden rounded-2xl xl:grid-cols-[370px_1fr]">
