@@ -5,13 +5,20 @@
 - GET    /api/biens/{id}       : un bien ;
 - POST   /api/biens            : ajouter un bien (référence SK-NNN attribuée par le serveur) ;
 - PATCH  /api/biens/{id}       : modifier un bien (loyer, disponibilité...) ;
-- DELETE /api/biens/{id}       : supprimer un bien (administrateurs seulement).
+- DELETE /api/biens/{id}       : supprimer un bien (administrateurs seulement) ;
+- GET/PUT/DELETE /api/biens/{id}/photo : photo de couverture du bien.
+
+Photos : rangées dans ~/.sama-ker/photos (hors du dépôt), servies seulement aux conseillers
+connectés. Chaque image envoyée est OUVERTE puis RÉENCODÉE en JPEG (Pillow) : un fichier
+qui n'est pas une vraie image est refusé, et les métadonnées (position GPS de l'appareil,
+etc.) disparaissent.
 
 C'est la MÊME base que celle du serveur MCP (mcp_server/catalogue.db) : un bien ajouté
 ou marqué « loué » ici est aussitôt vu (ou ignoré) par l'agent.
 Toutes les requêtes SQL sont paramétrées : aucun texte saisi n'est concaténé.
 """
 
+import io
 import os
 import re
 import sqlite3
@@ -19,15 +26,21 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
+from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
+from webapp.backend import config, db
 from webapp.backend.auth import Conseiller, admin_connecte, conseiller_connecte
 
 RACINE = Path(__file__).resolve().parents[2]
 TypeBien = Literal["appartement", "studio", "villa", "chambre"]
 
 routeur = APIRouter(prefix="/api/biens", tags=["Catalogue"], dependencies=[Depends(conseiller_connecte)])
+TAILLE_MAX_PHOTO = 8 * 1024 * 1024          # 8 Mo envoyés au plus
+COTE_MAX_PHOTO = 1600                        # pixels, après réencodage
+Image.MAX_IMAGE_PIXELS = 40_000_000          # refuse les « bombes » de décompression
 
 
 def chemin_catalogue() -> Path:
@@ -75,11 +88,24 @@ class BienModif(BaseModel):
 
 class Bien(BienSaisie):
     id: str
+    photo: int | None = Field(default=None, description="date de la photo (sert à rafraîchir le cache), ou null")
+
+
+def dossier_photos() -> Path:
+    dossier = config.dossier_donnees() / "photos"
+    dossier.mkdir(parents=True, exist_ok=True)
+    return dossier
+
+
+def _fichier_photo(ident: str) -> Path:
+    return dossier_photos() / f"{ident}.jpg"        # ident déjà normalisé (SK-001) : pas de chemin piégé
 
 
 def _bien(ligne: sqlite3.Row) -> Bien:
     d = dict(ligne)
-    return Bien(**{**d, "disponible": bool(d["disponible"]), "meuble": bool(d["meuble"])})
+    photo = _fichier_photo(d["id"])
+    return Bien(**{**d, "disponible": bool(d["disponible"]), "meuble": bool(d["meuble"]),
+                   "photo": int(photo.stat().st_mtime) if photo.exists() else None})
 
 
 def _reference(id_bien: str) -> str:
@@ -171,3 +197,45 @@ def supprimer(id_bien: str, _admin: Annotated[Conseiller, Depends(admin_connecte
     with _cnx() as cnx:
         _lire(cnx, ident)
         cnx.execute("DELETE FROM biens WHERE id = ?", (ident,))
+    _fichier_photo(ident).unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------------- photo
+@routeur.get("/{id_bien}/photo", summary="Photo du bien", response_class=FileResponse)
+def photo(id_bien: str):
+    fichier = _fichier_photo(_reference(id_bien))
+    if not fichier.exists():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Pas de photo pour ce bien.")
+    return FileResponse(fichier, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@routeur.put("/{id_bien}/photo", response_model=Bien, summary="Envoyer la photo du bien")
+async def envoyer_photo(id_bien: str, fichier: Annotated[UploadFile, File(description="JPEG, PNG ou WebP, 8 Mo au plus")],
+                        moi: Annotated[Conseiller, Depends(conseiller_connecte)]):
+    ident = _reference(id_bien)
+    with _cnx() as cnx:
+        _lire(cnx, ident)
+    contenu = await fichier.read(TAILLE_MAX_PHOTO + 1)
+    if len(contenu) > TAILLE_MAX_PHOTO:
+        raise HTTPException(413, "Photo trop lourde : 8 Mo au maximum.")
+    try:
+        with Image.open(io.BytesIO(contenu)) as image:
+            if image.format not in ("JPEG", "PNG", "WEBP"):
+                raise HTTPException(415, "Format refusé : envoyez une photo JPEG, PNG ou WebP.")
+            image = ImageOps.exif_transpose(image)              # remet la photo à l'endroit
+            image.thumbnail((COTE_MAX_PHOTO, COTE_MAX_PHOTO))
+            sortie = io.BytesIO()
+            image.convert("RGB").save(sortie, "JPEG", quality=85, optimize=True)   # sans métadonnées
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise HTTPException(415, "Ce fichier n'est pas une image lisible.") from None
+    _fichier_photo(ident).write_bytes(sortie.getvalue())
+    db.journaliser(moi.id, "photo_bien", ident, "faite")
+    with _cnx() as cnx:
+        return _lire(cnx, ident)
+
+
+@routeur.delete("/{id_bien}/photo", status_code=status.HTTP_204_NO_CONTENT, summary="Retirer la photo du bien")
+def retirer_photo(id_bien: str, moi: Annotated[Conseiller, Depends(conseiller_connecte)]):
+    ident = _reference(id_bien)
+    _fichier_photo(ident).unlink(missing_ok=True)
+    db.journaliser(moi.id, "photo_bien", ident, "faite", "photo retirée")

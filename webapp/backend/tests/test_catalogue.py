@@ -58,3 +58,46 @@ def test_suppression_reservee_aux_admins(client):
     se_connecter(client)
     assert client.delete("/api/biens/SK-002").status_code == 204
     assert client.get("/api/biens/SK-002").status_code == 404
+
+
+# ---------------------------------------------------------------- photos
+def _image(format_="PNG", taille=(2400, 1200)):
+    import io
+    from PIL import Image
+    tampon = io.BytesIO()
+    image = Image.new("RGB", taille, (16, 185, 129))
+    exif = Image.Exif()
+    exif[0x8825] = {2: (14.0, 41.0, 0.0)}           # fausse position GPS dans les métadonnées
+    image.save(tampon, format_, **({"exif": exif} if format_ == "JPEG" else {}))
+    return tampon.getvalue()
+
+
+def test_photo_reencodee_et_servie(client):
+    se_connecter(client)
+    assert client.get("/api/biens/SK-001").json()["photo"] is None
+    r = client.put("/api/biens/SK-001/photo", files={"fichier": ("salon.jpg", _image("JPEG"), "image/jpeg")})
+    assert r.status_code == 200 and r.json()["photo"]
+    servie = client.get("/api/biens/SK-001/photo")
+    assert servie.headers["content-type"] == "image/jpeg"
+    from io import BytesIO
+    from PIL import Image
+    with Image.open(BytesIO(servie.content)) as image:
+        assert max(image.size) == 1600                       # redimensionnée
+        assert not image.getexif().get(0x8825)              # position GPS retirée
+
+
+def test_faux_fichier_image_refuse(client):
+    se_connecter(client)
+    piege = b"<script>alert(1)</script>"
+    assert client.put("/api/biens/SK-001/photo", files={"fichier": ("x.png", piege, "image/png")}).status_code == 415
+    gif = _image("GIF", (10, 10))
+    assert client.put("/api/biens/SK-001/photo", files={"fichier": ("x.gif", gif, "image/gif")}).status_code == 415
+
+
+def test_photo_exige_une_session_et_se_retire(client):
+    assert client.get("/api/biens/SK-001/photo").status_code == 401
+    se_connecter(client)
+    client.put("/api/biens/SK-002/photo", files={"fichier": ("a.png", _image(), "image/png")})
+    assert client.delete("/api/biens/SK-002/photo").status_code == 204
+    assert client.get("/api/biens/SK-002/photo").status_code == 404
+    assert client.get("/api/biens/SK-002").json()["photo"] is None
