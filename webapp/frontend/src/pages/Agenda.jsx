@@ -4,7 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock, MapPin, Trash2, UserRou
 import { api } from "../api/client";
 import { Alerte, Apparition, Carte, Dialogue, Squelette, Vide, heure, useDonnees } from "../components/commun";
 import { useNotifier } from "../components/Notifications";
-import { Bouton } from "../components/ui";
+import { Bouton, Accent } from "../components/ui";
 import { EnTete } from "./Accueil";
 
 const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
@@ -67,7 +67,7 @@ export default function Agenda() {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
-      <EnTete titre="Agenda des visites" sousTitre="Visites de 45 minutes, du lundi au samedi, 9 h – 18 h (heure de Dakar)."
+      <EnTete titre={<>Agenda <Accent>des visites</Accent></>} sousTitre="Visites de 45 minutes, du lundi au samedi, 9 h – 18 h (heure de Dakar)."
               actions={
                 <div className="flex items-center gap-2">
                   <Bouton variante="secondaire" className="h-10 w-10 !px-0" onClick={() => setLundi(ajouter(lundi, -7))} aria-label="Semaine précédente">
@@ -154,7 +154,7 @@ export default function Agenda() {
             ) : creneaux.chargement ? (
               <Squelette className="h-16" />
             ) : (
-              <Vide icone={CalendarDays} titre="Aucun créneau libre" />
+              <Vide icone={CalendarDays} dessin="visite" titre="Aucun créneau libre" />
             )}
           </Carte>
         </div>

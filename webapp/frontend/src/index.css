@@ -109,3 +109,6 @@ body::before {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Accent typographique : un mot par titre, en serif italique (élégance de l'immobilier). */
+.serif { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }

@@ -1,15 +1,31 @@
 // Composants de base du thème Onyx & Émeraude.
-import { Home, LoaderCircle } from "lucide-react";
+import { useId } from "react";
+import { LoaderCircle } from "lucide-react";
 
+/** Logo Sama Kër : monogramme « toit + S » sur fond émeraude. */
 export function Logo({ taille = 40 }) {
+  const id = useId().replace(/:/g, "");
   return (
-    <div
-      className="flex shrink-0 items-center justify-center rounded-xl bg-emeraude shadow-[0_0_24px_rgba(16,185,129,0.45)]"
-      style={{ width: taille, height: taille }}
-    >
-      <Home size={taille * 0.55} strokeWidth={2.2} className="text-emeraude-encre" aria-hidden />
-    </div>
+    <svg aria-hidden="true" width={taille} height={taille} viewBox="0 0 48 48"
+         className="shrink-0 drop-shadow-[0_0_16px_rgba(16,185,129,0.4)]">
+      <defs>
+        <linearGradient id={`logo${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#34D399" />
+          <stop offset="1" stopColor="#059669" />
+        </linearGradient>
+      </defs>
+      <rect width="48" height="48" rx="13" fill={`url(#logo${id})`} />
+      <path d="M11 23.5 24 13l13 10.5" fill="none" stroke="#04130D" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M28.5 26.5c-1.2-1.4-3-2.1-4.9-2.1-2.6 0-4.4 1.3-4.4 3.2 0 4.4 9.8 2.6 9.8 7.4 0 2-2 3.6-5 3.6-2.2 0-4.2-.9-5.4-2.4"
+            fill="none" stroke="#04130D" strokeWidth="3.2" strokeLinecap="round" />
+      <circle cx="34" cy="34.5" r="2.6" fill="#04130D" />
+    </svg>
   );
+}
+
+/** Mot d'accent des titres, en serif italique (« Bonjour *Aminata* »). */
+export function Accent({ children, className = "" }) {
+  return <span className={`serif text-[1.12em] italic text-emerald-200 ${className}`}>{children}</span>;
 }
 
 export function Bouton({ variante = "principal", chargement = false, className = "", children, ...props }) {

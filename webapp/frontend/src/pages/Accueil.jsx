@@ -9,6 +9,7 @@ import { useSession } from "../auth/Session";
 import {
   Apparition, Avatar, BoutonRelever, Carte, Compteur, IconeCanal, Squelette, Vide, fcfa, heure, ilYa, jourCourt, useDonnees,
 } from "../components/commun";
+import { Accent } from "../components/ui";
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
@@ -198,7 +199,7 @@ export default function Accueil() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-7">
-      <EnTete surtitre={dateDuJour()} titre={<>{salutation()} <span className="texte-degrade">{prenom}</span></>}
+      <EnTete surtitre={dateDuJour()} titre={<>{salutation()} <Accent>{prenom}</Accent></>}
               sousTitre={resume} actions={<BoutonRelever apres={rafraichir} />} />
 
       {stats.erreur && <p className="text-sm text-rose-300">{stats.erreur}</p>}
@@ -253,7 +254,7 @@ export default function Accueil() {
             ) : aValider.chargement ? (
               <Squelette className="h-28" />
             ) : (
-              <Vide icone={Sparkles} titre="Tout est à jour" texte="Aucune action de l'agent n'attend votre validation." />
+              <Vide icone={Sparkles} dessin="ajour" titre="Tout est à jour" texte="Aucune action de l'agent n'attend votre validation." />
             )}
           </Carte>
         </Apparition>
@@ -299,7 +300,7 @@ export default function Accueil() {
             ) : visites.chargement ? (
               <Squelette className="h-36" />
             ) : (
-              <Vide icone={CalendarDays} titre="Aucune visite prévue" texte="Les visites validées apparaîtront ici." />
+              <Vide icone={CalendarDays} dessin="visite" titre="Aucune visite prévue" texte="Les visites validées apparaîtront ici." />
             )}
           </Carte>
         </Apparition>

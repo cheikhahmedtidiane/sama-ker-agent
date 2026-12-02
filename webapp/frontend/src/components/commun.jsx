@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { AlertTriangle, Inbox, Mail, MessageCircle, X } from "lucide-react";
 import { api } from "../api/client";
+import Illustration from "./Illustrations";
 import { useNotifier } from "./Notifications";
 import { Bouton } from "./ui";
 
@@ -106,12 +107,18 @@ export function Carte({ titre, sousTitre, action, className = "", children }) {
   );
 }
 
-export function Vide({ icone: Icone = Inbox, titre, texte }) {
+const DESSIN_PAR_ICONE = { Sparkles: "ajour", CheckCircle2: "ajour", CalendarDays: "visite", Building2: "bien", Inbox: "boite", ScrollText: "boite" };
+
+/** Page ou zone vide : une illustration au trait (ou l'icône donnée), un titre, une phrase. */
+export function Vide({ icone: Icone = Inbox, dessin, titre, texte }) {
+  const nom = dessin || DESSIN_PAR_ICONE[Icone.displayName] || DESSIN_PAR_ICONE[Icone.name];
   return (
-    <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/5">
-        <Icone size={20} className="text-discret" aria-hidden />
-      </span>
+    <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+      {nom ? <Illustration nom={nom} taille={130} /> : (
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/5">
+          <Icone size={20} className="text-discret" aria-hidden />
+        </span>
+      )}
       <p className="font-semibold">{titre}</p>
       {texte && <p className="max-w-sm text-sm text-attenue">{texte}</p>}
     </div>

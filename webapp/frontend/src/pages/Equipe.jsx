@@ -4,7 +4,7 @@ import { KeyRound, Plus, ShieldCheck, UserRound, UserX, X } from "lucide-react";
 import { api } from "../api/client";
 import { useSession } from "../auth/Session";
 import { Alerte, Carte, Squelette, ilYa, initiales, useDonnees } from "../components/commun";
-import { Bouton } from "../components/ui";
+import { Bouton, Accent } from "../components/ui";
 import { EnTete } from "./Accueil";
 
 const champ =
@@ -138,7 +138,7 @@ export default function Equipe() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <EnTete titre="Équipe" sousTitre="Les comptes qui accèdent à l'espace conseiller."
+      <EnTete titre={<>Équipe <Accent>de l'agence</Accent></>} sousTitre="Les comptes qui accèdent à l'espace conseiller."
               actions={<Bouton className="h-11" onClick={() => setCreation(true)}><Plus size={18} aria-hidden /> Nouveau compte</Bouton>} />
       {creation && <Formulaire fermer={() => setCreation(false)} apres={() => { setCreation(false); equipe.recharger(); }} />}
       <Carte className="overflow-hidden" titre={`${equipe.donnees?.length ?? "…"} comptes`}

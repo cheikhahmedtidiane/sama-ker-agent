@@ -6,7 +6,7 @@ import { api } from "../api/client";
 import { useSession } from "../auth/Session";
 import { Alerte, Apparition, Compteur, Dialogue, Portail, Squelette, Vide, fcfa, useDonnees } from "../components/commun";
 import { useNotifier } from "../components/Notifications";
-import { Bouton } from "../components/ui";
+import { Bouton, Accent } from "../components/ui";
 import { EnTete } from "./Accueil";
 
 const TYPES = ["appartement", "studio", "villa", "chambre"];
@@ -179,7 +179,7 @@ export default function Catalogue() {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
-      <EnTete titre="Catalogue"
+      <EnTete titre={<>Catalogue <Accent>de l'agence</Accent></>}
               sousTitre="Les biens que l'agent peut proposer : seuls les biens disponibles sont cités aux clients."
               actions={<Bouton className="h-11" onClick={() => setEdition({})}><Plus size={18} aria-hidden /> Ajouter un bien</Bouton>} />
 
@@ -221,7 +221,7 @@ export default function Catalogue() {
           </div>
           {biens.erreur && <div className="p-4"><Alerte>{biens.erreur}</Alerte></div>}
           {biens.chargement && !biens.donnees && <div className="flex flex-col gap-2 p-4">{[1, 2, 3, 4].map((i) => <Squelette key={i} className="h-12" />)}</div>}
-          {biens.donnees && !liste.length && <Vide icone={Building2} titre="Aucun bien" texte="Aucun bien ne correspond à ces filtres." />}
+          {biens.donnees && !liste.length && <Vide icone={Building2} dessin="bien" titre="Aucun bien" texte="Aucun bien ne correspond à ces filtres." />}
           <ul className="divide-y divide-white/[0.04]">
             {liste.map((b) => (
               <li key={b.id}

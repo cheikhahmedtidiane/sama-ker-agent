@@ -4,7 +4,7 @@ import { KeyRound } from "lucide-react";
 import { api } from "../api/client";
 import { useSession } from "../auth/Session";
 import { Alerte, Carte } from "../components/commun";
-import { Bouton, Champ } from "../components/ui";
+import { Bouton, Champ, Accent } from "../components/ui";
 import { EnTete } from "./Accueil";
 
 export default function MonCompte() {
@@ -37,7 +37,7 @@ export default function MonCompte() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <EnTete titre="Mon compte" sousTitre={`${conseiller.nom} · ${conseiller.email} · ${conseiller.role === "admin" ? "Administrateur" : "Conseiller"}`} />
+      <EnTete titre={<>Mon <Accent>compte</Accent></>} sousTitre={`${conseiller.nom} · ${conseiller.email} · ${conseiller.role === "admin" ? "Administrateur" : "Conseiller"}`} />
       <Carte titre="Changer de mot de passe" sousTitre="10 caractères minimum, lettres et chiffres ou symboles.">
         <form onSubmit={envoyer} className="flex max-w-md flex-col gap-4">
           <Champ id="actuel" libelle="Mot de passe actuel" type="password" required autoComplete="current-password"

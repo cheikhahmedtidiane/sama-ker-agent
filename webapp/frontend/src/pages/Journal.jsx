@@ -2,6 +2,7 @@
 import { Check, ScrollText, Wrench, X } from "lucide-react";
 import { Alerte, Squelette, Vide, ilYa, useDonnees } from "../components/commun";
 import { EnTete } from "./Accueil";
+import { Accent } from "../components/ui";
 
 const ACTIONS = {
   envoyer_brouillon: "Réponse email",
@@ -25,12 +26,12 @@ export default function Journal() {
   const journal = useDonnees("/journal?limite=300");
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <EnTete titre="Journal" sousTitre="Chaque décision et chaque action sensible, avec le nom du conseiller." />
+      <EnTete titre={<>Journal <Accent>des décisions</Accent></>} sousTitre="Chaque décision et chaque action sensible, avec le nom du conseiller." />
       <Alerte>{journal.erreur}</Alerte>
       <div className="overflow-hidden surface rounded-2xl">
         {!journal.donnees && !journal.erreur && <div className="p-5"><Squelette className="h-32" /></div>}
         {journal.donnees && !journal.donnees.length && (
-          <Vide icone={ScrollText} titre="Journal vide" texte="Les validations, refus et actions des conseillers apparaîtront ici." />
+          <Vide icone={ScrollText} dessin="boite" titre="Journal vide" texte="Les validations, refus et actions des conseillers apparaîtront ici." />
         )}
         <ul className="divide-y divide-trait-doux">
           {(journal.donnees || []).map((e) => {

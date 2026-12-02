@@ -58,7 +58,7 @@ export default function Connexion() {
           <h1 className="text-4xl font-extrabold leading-[1.05] tracking-[-0.035em] sm:text-[56px]">
             L'agent prépare vos réponses.
             <br />
-            <span className="texte-degrade">Vous gardez le dernier mot.</span>
+            <span className="texte-degrade">Vous gardez le <span className="serif text-[1.1em] italic">dernier mot.</span></span>
           </h1>
           <p className="text-lg leading-relaxed text-attenue">
             Demandes des clients lues, biens trouvés dans votre catalogue, créneaux vérifiés dans vos agendas.

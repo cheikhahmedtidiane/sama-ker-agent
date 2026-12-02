@@ -10,7 +10,7 @@ import {
   Alerte, Avatar, BadgeEtat, BoutonRelever, IconeCanal, Squelette, Vide, ilYa, useDonnees, useIntervalle,
 } from "../components/commun";
 import { useNotifier } from "../components/Notifications";
-import { Bouton } from "../components/ui";
+import { Bouton, Accent } from "../components/ui";
 import { EnTete } from "./Accueil";
 
 const FILTRES = [
@@ -344,7 +344,7 @@ export default function Demandes() {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
-      <EnTete titre="Demandes" sousTitre="Emails et messages WhatsApp des clients, préparés par l'agent et validés par vous."
+      <EnTete titre={<>Demandes <Accent>des clients</Accent></>} sousTitre="Emails et messages WhatsApp : l'agent prépare, vous décidez."
               actions={<BoutonRelever apres={toutes.recharger} />} />
 
       <div className="flex flex-wrap gap-1.5 rounded-xl border border-trait bg-white/[0.02] p-1 sm:self-start" role="tablist">
@@ -371,7 +371,7 @@ export default function Demandes() {
           {toutes.erreur && <div className="p-3"><Alerte>{toutes.erreur}</Alerte></div>}
           {toutes.chargement && !toutes.donnees && [1, 2, 3].map((i) => <Squelette key={i} className="m-2 h-20" />)}
           {toutes.donnees && !demandes.length && (
-            <Vide icone={Inbox} titre="Aucune demande"
+            <Vide icone={Inbox} dessin="boite" titre="Aucune demande"
                   texte={filtre ? "Aucune demande dans cette catégorie." : "Cliquez sur « Relever les messages » pour lire les nouveaux emails des clients."} />
           )}
           <AnimatePresence initial={false}>
@@ -387,7 +387,7 @@ export default function Demandes() {
           {id ? (
             <Detail key={id} id={id} fermer={() => choisir(null)} apresAction={toutes.recharger} />
           ) : (
-            <Vide icone={Inbox} titre="Choisissez une demande" texte="Son contenu, le travail de l'agent et la réponse proposée s'afficheront ici." />
+            <Vide icone={Inbox} dessin="boite" titre="Choisissez une demande" texte="Son contenu, le travail de l'agent et la réponse proposée s'afficheront ici." />
           )}
         </div>
       </div>
